@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id), M = Motor, tab = $('tab');
   const es = s => s.replace(/[KQRBN]/g, x => ({ K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C' })[x]);
   const NOM = ['', 'peón', 'caballo', 'alfil', 'torre', 'dama', 'rey'];
-  const icono = q => `<svg aria-hidden="true"><use href="#${q > 0 ? 'w' : 'b'}${' PNBRQK'[Math.abs(q)]}"/></svg>`;
+  let juegoF = 't-'; const icono = (q, j = juegoF) => `<svg aria-hidden="true"><use href="#${j}${q > 0 ? 'w' : 'b'}${' PNBRQK'[Math.abs(q)]}"/></svg>`;
   const lee = (k, d) => { try { return JSON.parse(localStorage.getItem('ajedrez-' + k)) ?? d; } catch { return d; } };
   const guarda = (k, v) => { try { localStorage.setItem('ajedrez-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
   const quieto = matchMedia('(prefers-reduced-motion:reduce)');
@@ -16,7 +16,7 @@
   const luego = (f, ms) => { const t = turno; setTimeout(() => { if (t === turno) f(); }, ms); };
 
   // ---------- Tablero ----------
-  for (let i = 0; i < 64; i++) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.tabIndex = i === 60 ? 0 : -1; tab.append(b); }
+  for (let i = 0; i < 64; i++) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.style.backgroundPosition = `${-(i * 53 % 320)}px ${-(i * 97 % 320)}px`; b.tabIndex = i === 60 ? 0 : -1; tab.append(b); }
   const cas = [...tab.children];
   const deI = i => gira ? (i >> 3) * 16 + 7 - (i & 7) : (7 - (i >> 3)) * 16 + (i & 7);
   const aI = s => gira ? (s >> 4) * 8 + 7 - (s & 7) : (7 - (s >> 4)) * 8 + (s & 7);
@@ -292,5 +292,14 @@
     document.querySelectorAll('nav a').forEach(a => a.hash === '#' + vista ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     $('campos').hidden = vista !== 'jugar'; $('lista').scrollLeft = 0; scrollTo(0, 0); if (vista === 'jugar') abrePartida(); else abre(ultima[vista]);
   }
+  // ---------- Apariencia ----------
+  const gusto = { tablero: 'nogal', fichas: 't-', ...lee('estilo', {}) };
+  function viste() {
+    document.documentElement.dataset.tablero = gusto.tablero; juegoF = gusto.fichas;
+    $('tableros').innerHTML = [['nogal', 'Nogal'], ['marmol', 'Mármol'], ['coral', 'Coral']].map(([k, n]) => `<button type="button" data-v="${k}" data-tablero="${k}" aria-pressed="${k === gusto.tablero}"><i></i>${n}</button>`).join('');
+    $('fichas').innerHTML = [['t-', 'Talladas'], ['', 'Clásicas']].map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === gusto.fichas}"><span>${icono(6, k)}${icono(-2, k)}</span>${n}</button>`).join('');
+  }
+  $('estilo').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; gusto[b.parentNode.id === 'fichas' ? 'fichas' : 'tablero'] = b.dataset.v; guarda('estilo', gusto); viste(); lista(); pinta(); $('comidas').querySelectorAll('use').forEach(u => u.setAttribute('href', '#' + juegoF + u.getAttribute('href').slice(-2))); });
+  viste();
   addEventListener('hashchange', ruta); avance(); ruta();
 }
