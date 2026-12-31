@@ -12,7 +12,7 @@
   const total = PIEZAS.length + APERTURAS.length + TACTICA.length;
 
   // Estado de lo que hay en pantalla. `turno` invalida tareas pendientes al cambiar de vista o deshacer.
-  let vista = '', lec = null, pos = M.leer(), gira = false, sel = -1, dest = [], ult = [], pista = [], alSoltar = null, puede = () => false, turno = 0, marca = {};
+  let vista = '', lec = null, pos = M.leer(), gira = false, sel = -1, dest = [], ult = [], pista = [], alSoltar = null, puede = () => false, turno = 0, marca = {}, colores = () => ({}), alElegir = () => {};
   const luego = (f, ms) => { const t = turno; setTimeout(() => { if (t === turno) f(); }, ms); };
 
   // ---------- Tablero ----------
@@ -23,10 +23,10 @@
   const deB = b => deI(+b.dataset.i);
 
   function pinta() {
-    const enJ = M.jaque(pos) ? pos.b.indexOf(6 * pos.t) : -1;
+    const col = colores(), enJ = M.jaque(pos) ? pos.b.indexOf(6 * pos.t) : -1;
     cas.forEach((b, i) => {
       const s = deI(i), q = pos.b[s], d = dest.find(m => m.t === s);
-      b.className = [((s >> 4) + (s & 7)) % 2 ? '' : 'o', puede(s) && 'mia', ult.includes(s) && 'ult', sel === s && 'sel', pista.includes(s) && 'pista', d && 'dest', d && (d.x || d.ep) && 'come', s === enJ && 'jq', marca[s]].filter(Boolean).join(' ');
+      b.className = [((s >> 4) + (s & 7)) % 2 ? '' : 'o', puede(s) && 'mia', ult.includes(s) && 'ult', sel === s && 'sel', pista.includes(s) && 'pista', d && 'dest', d && (d.x || d.ep) && 'come', s === enJ && 'jq', d && col[s], marca[s]].filter(Boolean).join(' ');
       const coord = vista === 'piezas' && lec.tipo === 'casillas' ? '' : ((i & 7) === 0 ? `<i class="f">${(s >> 4) + 1}</i>` : '') + (i > 55 ? `<i class="c">${'abcdefgh'[s & 7]}</i>` : '');
       const h = coord + (q ? icono(q) : ''); if (b.h !== h) b.innerHTML = b.h = h;
       b.ariaLabel = M.nombre(s) + (q ? `, ${NOM[Math.abs(q)]} ${'blanc,negr'.split(',')[q > 0 ? 0 : 1]}${Math.abs(q) === 4 || Math.abs(q) === 5 ? 'a' : 'o'}` : '') + (d ? ', puedes ir aquí' : '');
@@ -55,7 +55,7 @@
   function toca(s) {
     if (vista === 'piezas' && lec.tipo === 'casillas') return tocaCasilla(s);
     if (sel >= 0 && dest.some(m => m.t === s)) return intenta(s);
-    if (puede(s) && s !== sel) elige(s); else suelta(); pinta();
+    if (puede(s) && s !== sel) elige(s); else suelta(); pinta(); alElegir();
   }
   let arr = null, omite = false;
   const bajo = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#tab button');
@@ -65,12 +65,12 @@
   });
   addEventListener('pointermove', e => {
     if (!arr || e.pointerId !== arr.id) return;
-    if (!arr.v) { if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 6) return; if (!puede(arr.s)) { arr = null; return; } elige(arr.s); pinta(); const w = arr.b.offsetWidth * 1.15, v = arr.v = document.createElement('div'); v.className = 'vuela'; v.style.cssText = `width:${w}px;height:${w}px`; v.innerHTML = icono(pos.b[arr.s]).replace('<svg', '<svg width="100%" height="100%"'); arr.w = w; document.body.append(v); arr.b.querySelector('svg').style.opacity = .3; }
+    if (!arr.v) { if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 6) return; if (!puede(arr.s)) { arr = null; return; } elige(arr.s); pinta(); alElegir(); const w = arr.b.offsetWidth * 1.15, v = arr.v = document.createElement('div'); v.className = 'vuela'; v.style.cssText = `width:${w}px;height:${w}px`; v.innerHTML = icono(pos.b[arr.s]).replace('<svg', '<svg width="100%" height="100%"'); arr.w = w; document.body.append(v); arr.b.querySelector('svg').style.opacity = .3; }
     arr.v.style.left = e.clientX - arr.w / 2 + 'px'; arr.v.style.top = e.clientY - arr.w / 2 + 'px';
   });
   const finArr = (e, ok) => {
     if (!arr || e.pointerId !== arr.id) return; const a = arr; arr = null; if (!a.v) return; a.v.remove(); const g = a.b.querySelector('svg'); if (g) g.style.opacity = ''; omite = true; setTimeout(() => { omite = false; }, 50);
-    const b = ok && bajo(e); if (sel !== a.s) return; if (!b) { suelta(); pinta(); return; } const s = deB(b); if (s !== a.s) intenta(s, true).then(x => { if (!x) { suelta(); pinta(); } });
+    const b = ok && bajo(e); if (sel !== a.s) return; if (!b) { suelta(); pinta(); alElegir(); return; } const s = deB(b); if (s !== a.s) intenta(s, true).then(x => { if (!x) { suelta(); pinta(); alElegir(); } });
   };
   addEventListener('pointerup', e => finArr(e, true)); addEventListener('pointercancel', e => finArr(e, false));
   tab.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !omite) toca(deB(b)); });
@@ -96,7 +96,7 @@
   }
   $('lista').onclick = e => { const b = e.target.closest('button'); if (b) abre(b.dataset.id); };
   function claves(k, t = 'Ideas clave') { $('claves').innerHTML = k?.length ? `<h3>${t}</h3><ul>${k.map(x => `<li>${x}</li>`).join('')}</ul>` : ''; }
-  function limpia() { turno++; cierraProm(0); suelta(); ult = []; pista = []; marca = {}; puede = () => false; $('comidas').innerHTML = $('jugadas').innerHTML = ''; }
+  function limpia() { turno++; cierraProm(0); suelta(); ult = []; pista = []; marca = {}; puede = () => false; colores = () => ({}); alElegir = () => {}; $('explica').innerHTML = $('comidas').innerHTML = $('jugadas').innerHTML = ''; $('explica').onclick = $('jugadas').onclick = null; }
   function hace(m) { M.mover(pos, m); ult = [m.f, m.t]; }
 
   function abre(id) {
@@ -160,65 +160,130 @@
       di(texto() || '¡Bien!', 'bien'); jugs(); estadoBot(); luego(rival, 1100);
     };
     const rival = () => { const m = M.buscar(pos, ms[i]); hace(m); i++; pinta(); anima(m.f, m.t); if (i === ms.length) return listo(); di('Te toca.', '', `Tu rival jugó ${es(ms[i - 1])}. ${texto()}`); jugs(); estadoBot(); };
+    // Qué hacer si el rival se sale de la línea.
+    if (!practica && lec.si) {
+      const base = M.leer(lec.fen), pre = lec.si.map(([n]) => { const p = M.copia(base); for (const s of ms.slice(0, n)) M.mover(p, M.buscar(p, s)); return p; });
+      $('explica').innerHTML = `<h3>¿Y si el rival juega otra cosa?</h3><p>Tu respuesta depende de lo que él mueva. Toca un caso para verlo.</p><div class="ops">${lec.si.map(([n, a, b, t], k) => { const q = Explica.tras(pre[k], M.buscar(pre[k], a)); return `<button type="button" data-si="${k}"><strong>Si en vez de ${es(ms[n])} juega ${es(a)}, responde ${es(M.san(q, M.buscar(q, b)))}</strong><small>${t}</small></button>`; }).join('')}</div>`;
+      $('explica').onclick = e => {
+        const x = e.target.closest('[data-si]'); if (!x) return; const [n, a, b, t] = lec.si[x.dataset.si], sig = [...ms.slice(0, n), a, b]; pon(n); const m1 = M.buscar(pos, a); hace(m1); pinta(); anima(m1.f, m1.t); $('jugadas').innerHTML = '';
+        di(`El rival se sale de la línea con ${es(a)}…`); botones([['Volver a la línea', () => linea(false)]]); if (innerWidth < 680) $('marco').scrollIntoView({ block: 'start' });
+        luego(() => { const m2 = M.buscar(pos, b); hace(m2); pinta(); anima(m2.f, m2.t); di(`Tú respondes ${es(b)}.`, 'bien', t); botones([['Volver a la línea', () => linea(false), 1], ['Jugar desde aquí', () => { partida.nueva(M.INICIO, yo, sig); location.hash = 'jugar'; }]]); }, 1300);
+      };
+    }
     pon(0); if (!practica) { ver(); return; }
     puede = s => i < ms.length && pos.t === yo && pos.b[s] * yo > 0; alSoltar = juega; pinta(); jugs(); estadoBot();
     di(ap ? 'Juega la línea sin mirar.' : 'Te toca: encuentra la jugada.', '', yo > 0 ? 'Juegas con blancas.' : 'Juegas con negras. Las blancas empiezan.'); if (pos.t !== yo) luego(rival, 900);
   }
 
   // ---------- Partida ----------
+  const X = Explica, may = s => s[0].toUpperCase() + s.slice(1);
   const partida = {
-    g: lee('partida', null) || { fen: M.INICIO, yo: 1, nivel: 0, s: [] },
+    g: { ayuda: 2, ...(lee('partida', null) || { fen: M.INICIO, yo: 1, nivel: 0, s: [] }) },
     nueva(fen, yo, s = []) { this.g = { ...this.g, fen, yo, s: [...s] }; this.guarda(); },
     guarda() { guarda('partida', this.g); }
   };
+  const items = (r, max = 4) => '<ul>' + r.si.slice(0, max).map(t => `<li>${t}</li>`).join('') + r.no.slice(0, 2).map(t => `<li class="ojo">${t}</li>`).join('') + '</ul>';
+  const sello = n => `<em class="n${n[0]}">${may(n[1])}</em>`;
   const abrePartida = () => {
-    limpia(); lec = null; lista(); const G = partida.g; let claves3 = [], hist = [], consejo = null;
-    try { pos = M.leer(G.fen); const k = [M.fen(pos, 1)]; for (const s of G.s) { hace(M.buscar(pos, s)); k.push(M.fen(pos, 1)); } claves3 = k; } catch { G.s = []; pos = M.leer(G.fen = M.INICIO); claves3 = [M.fen(pos, 1)]; }
-    hist = G.s; gira = G.yo < 0; $('nivel').value = G.nivel; $('color').value = G.yo;
+    limpia(); lec = null; lista(); const G = partida.g, casos = []; let claves3 = [], hist = [], consejo = null, tabla = null, rep = -1;
+    // casos[k] = {p: posición antes de la jugada k, m: la jugada}
+    const rehace = () => { casos.length = 0; pos = M.leer(G.fen); claves3 = [M.fen(pos, 1)]; ult = []; for (const s of G.s) { const m = M.buscar(pos, s); casos.push({ p: M.copia(pos), m }); hace(m); claves3.push(M.fen(pos, 1)); } };
+    try { rehace(); } catch { G.s = []; G.fen = M.INICIO; rehace(); }
+    hist = G.s; gira = G.yo < 0; $('nivel').value = G.nivel; $('color').value = G.yo; $('ayuda').value = G.ayuda;
     const pt = PARTIDAS.findIndex(x => x[1] === G.fen); $('tipo').value = Math.max(0, pt);
     $('tit').textContent = 'Juega contra la máquina'; $('valor').textContent = ''; $('desc').textContent = PARTIDAS[pt]?.[2] || '';
     claves(['¿Qué amenaza la última jugada del rival?', '¿Tengo alguna pieza sin defensa?', '¿Hay algún jaque, captura o amenaza que me sirva?', 'Si muevo aquí, ¿qué me puede responder?'], 'Antes de mover, pregúntate');
-    const fin = () => M.estado(pos, claves3);
+    const fin = () => M.estado(pos, claves3), quien = k => M.leer(G.fen).t * (k % 2 ? -1 : 1);
+    const analiza = (p, ms = 700) => M.pensar(p, { prof: 3, ms, exacto: true });
+    const busca = (l, m) => l.find(x => x.m.f === m.f && x.m.t === m.t && x.m.pr === m.pr);
+    const previa = k => casos[k - 1]?.m;
+
+    // Explica la jugada k ya hecha. Si es de la persona, la califica contra la mejor.
+    function cuenta(k) {
+      const { p, m } = casos[k], s = es(M.san(p, m)), r = X.jugada(p, m, G.yo, previa(k)), mia = quien(k) === G.yo;
+      if (!mia) return `<h3>Por qué la máquina jugó ${s}</h3>${items(r)}`;
+      const l = casos[k].l ||= analiza(p, 450), x = busca(l, m), n = l.length > 1 ? X.nota(l[0].v, x.v) : ['a', 'la única']; casos[k].n = n; let h = `<h3>Tu jugada ${s} ${sello(n)}</h3>${items(r)}`;
+      if (n[0] !== 'a') h += `<p>Era mejor <b>${es(M.san(p, l[0].m))}</b>: ${X.jugada(p, l[0].m, G.yo, previa(k)).si.slice(0, 2).join(' ')}</p>`;
+      return h;
+    }
+    // Las opciones de la persona en la posición actual.
+    function opciones() {
+      if (!tabla) return '<h3>Qué puedes hacer ahora</h3><p>Analizando tus opciones…</p>';
+      if (sel >= 0) {
+        const l = tabla.filter(x => x.m.f === sel && (!x.m.pr || x.m.pr === 5)), q = Math.abs(pos.b[sel]), nom = `de tu ${NOM[q]} de ${M.nombre(sel)}`;
+        return `<h3>Opciones ${nom}</h3>` + (l.length ? `<p class="tip">En el tablero: verde es buena, amarillo se puede, rojo te perjudica.</p><div class="ops">${l.map(x => ficha(x, 2)).join('')}</div>` : '<p>Esta ficha no tiene jugadas legales ahora: está bloqueada, clavada o hay que atender un jaque.</p>');
+      }
+      const l = tabla.filter((x, i) => i < 3 && (i === 0 || X.nota(tabla[0].v, x.v)[0] !== 'c'));
+      return `<h3>Qué puedes hacer ahora</h3><p>${X.balance(tabla[0].v)} ${l.length > 1 ? 'Estas son tus mejores ideas' : 'Esta es la jugada que resuelve'}; toca una para verla en el tablero.</p><div class="ops">${l.map(x => ficha(x, 3, true)).join('')}</div><p class="tip">Toca cualquiera de tus fichas y te explico cada casilla a la que puede ir.</p>`;
+    }
+    function ficha(x, max, resp) {
+      const r = x.r ||= X.jugada(pos, x.m, G.yo, previa(casos.length), !resp), n = tabla.length > 1 ? X.nota(tabla[0].v, x.v) : ['a', 'la única']; let sig = ''; if (x !== tabla[0] && n[1] === 'la mejor') n[1] = 'igual de buena';
+      if (resp) { const d = X.tras(pos, x.m); if (M.legales(d).length) { const c = x.c ||= M.pensar(d, { prof: 2, ms: 120 })[0].m, w = X.jugada(d, c, G.yo, x.m); sig = `<small>Si la juegas, espera ${es(M.san(d, c))}: ${(w.si[0] || w.no[0]).replace(/^./, z => z.toLowerCase())}</small>`; } }
+      const malo = n[0] === 'c' && !r.no.length ? '<li class="ojo">Con la respuesta correcta, el rival saca ventaja.</li>' : '';
+      return `<button type="button" data-m="${x.m.f},${x.m.t}"><strong>${es(M.san(pos, x.m))}</strong> ${sello(n)}${items(r, max).replace('</ul>', malo + '</ul>')}${sig}</button>`;
+    }
+    const explica = () => {
+      const h = []; G.ayuda = +G.ayuda; const n = casos.length;
+      if (rep >= 0) h.push(cuenta(rep));
+      else if (G.ayuda) {
+        if (n && quien(n - 1) !== G.yo) h.push(cuenta(n - 1));
+        if (G.ayuda > 1 && pos.t === G.yo && !fin()) h.push(opciones());
+        const mia = n && quien(n - 1) === G.yo ? n - 1 : n > 1 ? n - 2 : -1; if (mia >= 0) h.push(cuenta(mia));
+      }
+      $('explica').innerHTML = h.join('');
+    };
+    colores = () => { const r = {}; if (vista === 'jugar' && tabla && G.ayuda > 1 && rep < 0 && sel >= 0) for (const x of tabla) if (x.m.f === sel) r[x.m.t] ??= 'q' + X.nota(tabla[0].v, x.v)[0]; return r; };
+    alElegir = () => { if (rep < 0 && G.ayuda > 1 && pos.t === G.yo) { explica(); } };
+    $('explica').onclick = e => { const b = e.target.closest('[data-m]'); if (!b || rep >= 0) return; pista = b.dataset.m.split(',').map(Number); suelta(); pinta(); if (innerWidth < 680) $('marco').scrollIntoView({ block: 'start', behavior: quieto.matches ? 'auto' : 'smooth' }); };
+    // Calcula las opciones después de pintar, para que la animación no se trabe.
+    const prepara = () => { tabla = null; if (fin() || pos.t !== G.yo) return explica(); if (G.ayuda < 2) return explica(); explica(); luego(() => { tabla = analiza(pos); explica(); pinta(); }, 240); };
+
     const muestra = () => {
       pinta(); const e = fin();
-      $('jugadas').innerHTML = hist.map((s, k) => (k % 2 ? '' : `<b>${k / 2 + 1}.</b>`) + `<span class="${k === hist.length - 1 ? 'ya' : ''}">${es(s)}</span>`).join(''); $('jugadas').scrollTop = 9999;
-      const cta = c => { const r = [0, 0, 0, 0, 0, 0]; pos.b.forEach(q => { if (q * c > 0 && q * c < 6) r[q * c]++; }); return r; }, a = cta(G.yo), b = cta(-G.yo), ini = [0, 8, 2, 2, 2, 1], dif = M.VALOR.slice(1, 6).reduce((t, v, i) => t + (a[i + 1] - b[i + 1]) * [1, 3, 3, 5, 9][i], 0);
+      jugadas();
+      const cta = c => { const r = [0, 0, 0, 0, 0, 0]; pos.b.forEach(q => { if (q * c > 0 && q * c < 6) r[q * c]++; }); return r; }, a = cta(G.yo), b = cta(-G.yo), ini = [0, 8, 2, 2, 2, 1], dif = [1, 3, 3, 5, 9].reduce((t, v, i) => t + (a[i + 1] - b[i + 1]) * v, 0);
       $('comidas').innerHTML = G.fen === M.INICIO ? [5, 4, 3, 2, 1].map(p => icono(-G.yo * p).repeat(Math.max(0, ini[p] - b[p]))).join('') + (dif ? `<span>${dif > 0 ? '+' : '−'}${Math.abs(dif)} punto${Math.abs(dif) === 1 ? '' : 's'}</span>` : '') : '';
-      botones([['Pista', ayuda, 0, e || pos.t !== G.yo], ['Deshacer', atras, 0, !hist.some((_, k) => quien(k) === G.yo)], ['Girar', () => { gira = !gira; pinta(); }], ['Nueva partida', otra, !!e]]);
-      if (e) { const gane = pos.t !== G.yo; di({ mate: gane ? '¡Jaque mate! Ganaste.' : 'Jaque mate. Esta vez ganó la máquina.', ahogado: 'Rey ahogado: tablas.', material: 'Tablas: no quedan piezas para dar mate.', 50: 'Tablas: 50 jugadas sin capturas ni peones.', repeticion: 'Tablas: la posición se repitió tres veces.' }[e], e === 'mate' ? (gane ? 'bien' : 'mal') : '', e === 'mate' && !gane ? 'Dale a «Deshacer» y busca dónde cambió la partida. De ahí es que se aprende.' : ''); }
+      botones([['Pista', ayuda, 0, e || pos.t !== G.yo], ['Deshacer', atras, 0, !hist.some((_, k) => quien(k) === G.yo)], ['Repasar', () => repasa(hist.length - 1), 0, !hist.length], ['Girar', () => { gira = !gira; pinta(); }], ['Nueva partida', otra, !!e]]);
+      if (e) { const gane = pos.t !== G.yo; di({ mate: gane ? '¡Jaque mate! Ganaste.' : 'Jaque mate. Esta vez ganó la máquina.', ahogado: 'Rey ahogado: tablas.', material: 'Tablas: no quedan piezas para dar mate.', 50: 'Tablas: 50 jugadas sin capturas ni peones.', repeticion: 'Tablas: la posición se repitió tres veces.' }[e], e === 'mate' ? (gane ? 'bien' : 'mal') : '', 'Dale a «Repasar» y mira jugada por jugada dónde cambió la partida.'); }
       return e;
     };
-    const quien = k => M.leer(G.fen).t * (k % 2 ? -1 : 1);
-    const apunta = m => { hist.push(M.san(pos, m)); hace(m); claves3.push(M.fen(pos, 1)); partida.guarda(); };
-    const apertura = () => { if (G.fen !== M.INICIO || !hist.length) return ''; let n = '', mejor = 1; const h = hist.join(' ').replace(/[+#]/g, ''); for (const o of APERTURAS) { if (o.id === 'reglas' || o.id === 'pastor') continue; const w = o.m.split(' '); let c = 0; while (c < w.length && w[c] === hist[c]) c++; const min = { siciliana: 2, carokann: 2, francesa: 2, londres: 3, gambito: 3, india: 4 }[o.id] || 5; if (c >= min && c > mejor && h) { mejor = c; n = o.n; } } return n ? `Apertura: ${n}.` : ''; };
-    // Compara la jugada hecha con la mejor posible y saca un consejo en palabras.
-    function entrena(p, m) {
-      if (M.legales(p).length < 2) return null; const l = M.pensar(p, { prof: 4, ms: 350 }), q = M.copia(p); M.mover(q, m); if (!M.legales(q).length) return null;
-      const r = M.pensar(q, { prof: Math.max(1, l.prof - 1), ms: 350 }), v = -r[0].v, b = l[0], cae = b.v - v, igual = b.m.f === m.f && b.m.t === m.t, mj = es(M.san(p, b.m)), re = r[0].m;
-      if (!igual && v < -29000 && b.v > -29000) return ['mal', `¡Cuidado! Esa jugada permite mate, empezando con ${es(M.san(q, re))}.`, `Era mejor ${mj}. Puedes deshacer.`];
-      if (!igual && b.v > 29000 && v < 29000) return ['mal', `Tenías mate a la vista con ${mj}.`, 'Puedes deshacer e intentarlo.'];
-      if (!igual && cae > 160) return ['mal', re.x ? `Ojo: ahora te pueden capturar en ${M.nombre(re.t)}.` : `Esa jugada te deja peor: mira ${es(M.san(q, re))}.`, `Era mejor ${mj}. Puedes deshacer.`];
-      const n = hist.length, k = Math.abs(m.p);
-      if (G.fen === M.INICIO && n <= 20) {
-        if (m.en) return ['bien', '¡Bien! Rey seguro y torre activa.', ''];
-        if (k === 5 && n <= 8 && !m.x) return ['', 'Sacaste la dama temprano: cuida que no te la persigan.', 'Primero caballos y alfiles.'];
-        if (k === 6) return ['', 'Al mover el rey pierdes el derecho a enrocar.', ''];
-        if ((k === 2 || k === 3) && !m.x && m.f >> 4 === (m.p > 0 ? 0 : 7)) return ['bien', `Buen desarrollo: sale ${k === 2 ? 'el caballo' : 'el alfil'}.`, ''];
-        if (k === 1 && [51, 52, 67, 68].includes(m.t)) return ['bien', 'Bien: peleas el centro.', ''];
-        if (k === 1 && [0, 7].includes(m.t & 7) && n <= 10) return ['', 'Los peones de la orilla casi no ayudan al comienzo.', 'Piensa en el centro y el desarrollo.'];
-      }
-      return igual ? ['bien', '¡Esa era la mejor jugada!', ''] : null;
+    const jugadas = () => {
+      const act = rep >= 0 ? rep : hist.length - 1;
+      $('jugadas').innerHTML = hist.map((s, k) => (k % 2 ? '' : `<b>${k / 2 + 1}.</b>`) + `<button type="button" data-k="${k}" class="${k === act ? 'ya' : ''}" aria-label="Repasar ${es(s)}">${es(s)}</button>`).join('');
+      const y = $('jugadas').querySelector('.ya'), c = $('jugadas'); if (y) { c.scrollTop = y.offsetTop - c.offsetTop - 50; c.scrollLeft = y.offsetLeft - c.offsetLeft - c.clientWidth / 2; }
+    };
+    $('jugadas').onclick = e => { const b = e.target.closest('[data-k]'); if (b) repasa(+b.dataset.k); };
+    function repasa(k) {
+      if (rep < 0 && pos.t !== G.yo && !fin()) return; // la máquina está pensando
+      turno++; cierraProm(0); rep = k; suelta(); pista = []; const { p, m } = casos[k]; pos = X.tras(p, m); ult = [m.f, m.t]; pinta(); jugadas(); explica();
+      di(`Repaso: jugada ${es(hist[k])}`, '', `${quien(k) === G.yo ? 'La hiciste tú' : 'La hizo la máquina'}. ${k + 1} de ${hist.length}.`);
+      botones([['Anterior', () => repasa(k - 1), 0, !k], ['Siguiente', () => repasa(k + 1), 0, k === hist.length - 1], ['Volver a la partida', abrePartida, 1]]);
     }
-    const maquina = () => { const m = M.jugar(pos, +G.nivel), s = es(M.san(pos, m)); apunta(m); const e = muestra(); anima(m.f, m.t); if (!e) { const c = consejo || ['', M.jaque(pos) ? '¡Estás en jaque! Protege tu rey.' : 'Te toca.', '']; di(c[1], c[0], [c[2], `La máquina jugó ${s}.`, M.jaque(pos) && consejo ? 'Estás en jaque.' : '', apertura()].filter(Boolean).join(' ')); } };
-    const piensa = () => { di('La máquina está pensando…', '', ''); luego(maquina, 260); };
-    alSoltar = (m, a) => { const antes = M.copia(pos); apunta(m); const e = muestra(); if (!a) anima(m.f, m.t); if (e) return; di('La máquina está pensando…'); luego(() => { consejo = entrena(antes, m); luego(maquina, 30); }, 230); };
-    puede = s => pos.t === G.yo && pos.b[s] * G.yo > 0 && !fin();
+    const apunta = m => { const c = { p: M.copia(pos), m }; if (tabla) c.l = tabla; casos.push(c); tabla = null; hist.push(M.san(pos, m)); hace(m); claves3.push(M.fen(pos, 1)); partida.guarda(); };
+    const apertura = () => { if (G.fen !== M.INICIO || !hist.length) return ''; let n = '', mejor = 1; for (const o of APERTURAS) { if (o.id === 'reglas' || o.id === 'pastor') continue; const w = o.m.split(' '); let c = 0; while (c < w.length && w[c] === hist[c]) c++; const min = { siciliana: 2, carokann: 2, francesa: 2, londres: 3, gambito: 3, india: 4 }[o.id] || 5; if (c >= min && c > mejor) { mejor = c; n = o.n; } } return n ? `Apertura: ${n}.` : ''; };
+    // Resumen corto que queda pegado al tablero.
+    function resumen(k) {
+      cuenta(k); const { p, m, l, n } = casos[k], r = X.jugada(p, m, G.yo, previa(k));
+      if (n[0] === 'c') return ['mal', `Ojo: ${es(M.san(p, m))} fue ${n[1] === 'error' ? 'un error' : n[1] === 'error grave' ? 'un error grave' : 'una oportunidad que ' + n[1].replace('deja', 'dejó')}. ${r.no[0] || ''}`, `Era mejor ${es(M.san(p, l[0].m))}. Puedes deshacer.`];
+      if (n[0] === 'b') return ['', n[1] === 'jugable' ? 'Jugada aceptable.' : `Se puede, pero había algo mejor: ${es(M.san(p, l[0].m))}.`, ''];
+      return ['bien', n[1] === 'la mejor' ? '¡Esa era la mejor jugada!' : n[1] === 'la única' ? 'Era la única jugada posible.' : '¡Muy buena jugada!', ''];
+    }
+    // «La máquina jugó d6: ataca con un peón…»
+    const dicho = () => { const k = casos.length - 1; if (k < 0 || quien(k) === G.yo) return ''; const { p, m } = casos[k], x = X.jugada(p, m, G.yo, previa(k)); return `La máquina jugó ${es(M.san(p, m))}` + (G.ayuda && (x.si[0] || x.no[0]) ? ': ' + (x.si[0] || x.no[0]).replace(/^./, z => z.toLowerCase()) : '.'); };
+    const maquina = () => {
+      apunta(M.jugar(pos, +G.nivel)); const { m } = casos[casos.length - 1]; const e = muestra(); anima(m.f, m.t); const j = M.jaque(pos), c = consejo;
+      if (!e) di(c ? c[1] : j ? '¡Estás en jaque! Protege tu rey.' : 'Te toca.', c ? c[0] : '', [c?.[2], dicho(), j && c ? 'Estás en jaque.' : '', apertura()].filter(Boolean).join(' ')); prepara();
+    };
+    const piensa = () => { di('La máquina está pensando…'); luego(maquina, 260); };
+    alSoltar = (m, a) => { apunta(m); const e = muestra(); if (!a) anima(m.f, m.t); if (e) return explica(); di('La máquina está pensando…'); luego(() => { consejo = G.ayuda ? resumen(casos.length - 1) : null; explica(); luego(maquina, 30); }, 230); };
+    puede = s => rep < 0 && pos.t === G.yo && pos.b[s] * G.yo > 0 && !fin();
     const atras = () => { do hist.pop(); while (hist.length && quien(hist.length) !== G.yo); partida.guarda(); abrePartida(); };
-    const ayuda = () => { di('Buscando una buena jugada…'); luego(() => { const m = M.pensar(pos, { prof: 5, ms: 700 })[0].m; pista = [m.f, m.t]; suelta(); pinta(); di(`Mira ${es(M.san(pos, m))}.`, '', m.x ? 'Gana o cambia material.' : m.en ? 'Pone tu rey a salvo.' : 'Antes de jugarla, piensa por qué sirve.'); }, 40); };
+    const ayuda = () => { const m = (tabla || M.pensar(pos, { prof: 4, ms: 600 }))[0].m; pista = [m.f, m.t]; suelta(); pinta(); const r = X.jugada(pos, m, G.yo, previa(casos.length)); di(`Mira ${es(M.san(pos, m))}.`, '', r.si.slice(0, 2).join(' ')); };
     const otra = () => { partida.nueva(PARTIDAS[$('tipo').value][1], +$('color').value); abrePartida(); };
     $('color').onchange = $('tipo').onchange = () => { if (!hist.length) otra(); else di('Dale a «Nueva partida» para empezar con ese cambio.'); };
     $('nivel').onchange = e => { G.nivel = +e.target.value; partida.guarda(); };
-    if (!muestra()) { if (pos.t !== G.yo) piensa(); else di('Te toca.', '', hist.length ? apertura() : 'Toca una ficha para ver a dónde puede ir, o arrástrala.'); }
+    $('ayuda').onchange = e => { G.ayuda = +e.target.value; partida.guarda(); suelta(); if (rep < 0 && pos.t === G.yo) prepara(); else explica(); pinta(); };
+    if (muestra()) explica(); else if (pos.t !== G.yo) piensa(); else { di('Te toca.', '', hist.length ? [dicho(), apertura()].filter(Boolean).join(' ') : 'Toca una ficha: te digo qué logra en cada casilla.'); prepara(); }
   };
   $('tipo').innerHTML = PARTIDAS.map((x, i) => `<option value="${i}">${x[0]}</option>`).join('');
 

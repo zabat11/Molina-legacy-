@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ajedrez Molina Legacy</title>
-<meta name="claude:search" content="Juego y curso de ajedrez en español para aprender desde cero. Enseña a mover cada ficha con retos, aperturas explicadas jugada por jugada, táctica, mates y finales, y permite jugar contra la máquina en cuatro niveles con un entrenador que avisa los errores. Tablero coral y hueso sobre fondo petróleo. Chess trainer, similar a las lecciones de Lichess.">
+<meta name="claude:search" content="Juego y curso de ajedrez en español para aprender desde cero. Enseña a mover cada ficha con retos, aperturas explicadas jugada por jugada, táctica, mates y finales, y permite jugar contra la máquina en cuatro niveles; explica por qué se hace cada jugada, qué opciones tiene el jugador y permite repasar la partida. Tablero coral y hueso sobre fondo petróleo. Chess trainer, similar a las lecciones de Lichess.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gabarito:wght@600;800&display=swap">
 <style>
@@ -41,7 +41,8 @@ main{display:grid;gap:14px 28px;grid-template-columns:minmax(0,1fr)}
 #tab button:focus-visible{outline-offset:-4px;outline-color:var(--tinta);z-index:2}
 #tab button>svg{position:absolute;inset:3%;width:94%;height:94%;pointer-events:none;z-index:1}
 #tab button.dest::after{content:"";position:absolute;inset:35%;border-radius:50%;background:#13272d70}
-#tab button.dest.come::after{inset:4%;background:none;border:5px solid #13272d80}
+#tab button.qa::after{background:#1f8a5b;box-shadow:0 0 0 2px #fff}#tab button.qb::after{background:#ffd447;box-shadow:0 0 0 2px #13272d}#tab button.qc::after{background:#a3152a;box-shadow:0 0 0 2px #fff}
+#tab button.dest.come::after{inset:4%;background:none;border:5px solid #13272d80;box-shadow:none}#tab button.come.qa::after{border-color:#1f8a5b}#tab button.come.qb::after{border-color:#ffe37a}#tab button.come.qc::after{border-color:#a3152a}
 #tab i{position:absolute;font:700 clamp(10px,1.6vw,13px)/1 Figtree,sans-serif;pointer-events:none;color:inherit}
 #tab .o i{color:#fff3df}#tab button:not(.o) i{color:#9c3d25}
 #tab i.f{top:4px;left:4px}#tab i.c{bottom:4px;right:4px}
@@ -64,15 +65,21 @@ ul{margin:0;padding-left:20px}li{margin-bottom:6px;max-width:62ch}li::marker{col
 #jugadas b{color:var(--sua);font-weight:600;margin-left:4px}
 #jugadas span{padding:1px 6px;border-radius:6px}#jugadas span.ya{background:var(--sol);color:var(--tinta)}
 #jugadas span.no{opacity:.5}
+#jugadas button{min-height:36px;padding:0 9px;background:var(--alto)}#jugadas button.ya{background:var(--sol);color:var(--tinta)}#jugadas b{align-self:center}
+.ops{display:grid;gap:8px;margin-bottom:10px}.ops button{background:var(--alto);text-align:left;padding:12px 14px;font-weight:400;line-height:1.4}
+.ops strong{font-size:17px}.ops ul{margin-top:6px}.ops li{margin-bottom:3px}.ops small{display:block;margin-top:6px;font-size:15px;color:#d9ebe8}
+em{font-style:normal;font:700 14px/1 Figtree,sans-serif;border-radius:6px;padding:4px 8px;margin-left:4px;display:inline-block;color:var(--tinta);vertical-align:2px}
+.na{background:#a9e0c1}.nb{background:var(--sol)}.nc{background:#ffa48c}
+li.ojo{list-style:"! "}li.ojo::marker{color:#ffa48c;font-weight:800}.tip{color:var(--sua)}
 .campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
-.campos label{font-size:14px;font-weight:600;color:var(--sua)}.campos label:last-child{grid-column:1/-1}
+.campos label{font-size:14px;font-weight:600;color:var(--sua)}.campos label:nth-child(n+3){grid-column:1/-1}
 select{display:block;width:100%;margin-top:3px;padding:0 10px;background:var(--hondo);color:var(--ink)}
 svg{fill:#13272d}#comidas:empty{display:none}#comidas{background:var(--claro);color:var(--tinta);border-radius:10px;padding:3px 12px 3px 6px;margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;min-height:30px;gap:2px;font-weight:700}#comidas svg{width:28px;height:28px;margin-right:-10px}#comidas span{margin-left:16px}
 details{background:var(--hondo);border-radius:12px;padding:0 14px;margin-top:14px}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}details p{padding-bottom:4px}
 footer{color:var(--sua);font-size:14px;padding-block:14px 24px;border-top:2px solid var(--alto);margin-top:12px}
 footer p{max-width:none;margin:0}
 @media(min-width:680px){main{grid-template-columns:minmax(0,1.25fr) minmax(270px,1fr);align-items:start}#lista{grid-column:1/-1;margin-bottom:-8px}#marco{position:sticky;top:12px;margin-top:0}}
-@media(max-width:679px){header{padding-block:10px 4px}h1{font-size:22px}nav{width:100%}nav a{flex:1;padding:0 4px;font-size:15px}#progreso{font-size:14px}#marco{padding:5px}#panel{display:flex;flex-direction:column}#msg{order:-3;margin:4px 0 8px;min-height:68px}#comidas{order:-2;margin-bottom:4px}#bot{order:-1;margin:4px 0 14px}#lista{padding-bottom:4px}}
+@media(max-width:679px){header{padding-block:10px 4px}h1{font-size:22px}nav{width:100%}nav a{flex:1;padding:0 4px;font-size:15px}#progreso{font-size:14px}#marco{padding:5px}#panel{display:flex;flex-direction:column}#msg{order:-3;margin:4px 0 8px;min-height:68px}#comidas{order:-2;margin-bottom:4px}#bot{order:-1;margin:4px 0 10px}#jugadas{order:-1;flex-wrap:nowrap;overflow-x:auto;margin:0 0 6px}#jugadas>*{flex:none}#explica{order:-1;margin-bottom:18px}#lista{padding-bottom:4px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -106,11 +113,13 @@ footer p{max-width:none;margin:0}
       <label>Nivel<select id="nivel"><option value="0">Principiante</option><option value="1">Aprendiz</option><option value="2">Intermedio</option><option value="3">Fuerte</option></select></label>
       <label>Juegas con<select id="color"><option value="1">Blancas</option><option value="-1">Negras</option></select></label>
       <label>Tipo de partida<select id="tipo"></select></label>
+      <label>Explicaciones<select id="ayuda"><option value="2">Todo: el porqué y mis opciones</option><option value="1">Solo el porqué de cada jugada</option><option value="0">Sin ayuda</option></select></label>
     </div>
     <p id="msg" role="status" aria-live="polite"></p>
     <div id="comidas"></div>
     <div id="bot" class="bot"></div>
     <div id="jugadas"></div>
+    <div id="explica"></div>
     <div id="claves"></div>
     <details><summary>Cómo leer las jugadas</summary>
       <p>R rey, D dama, T torre, A alfil, C caballo. El peón no lleva letra.</p>
@@ -119,6 +128,7 @@ footer p{max-width:none;margin:0}
 </main>
 <footer><p>Tu avance y tu partida se guardan solo en este navegador. Fichas de Colin M.L. Burnett (Wikimedia Commons).</p></footer>
 <script src="motor.js"></script>
+<script src="explica.js"></script>
 <script src="lecciones.js"></script>
 <script src="juego.js"></script>
 </body>

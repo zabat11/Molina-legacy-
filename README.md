@@ -5,11 +5,11 @@
 Juego y curso de ajedrez en español. Abre `ajedrez/index.html` en el navegador; no necesita instalación ni internet.
 
 - **Piezas:** cómo se mueve cada ficha, su estrategia y retos; enroque, al paso, coronación y mate.
-- **Aperturas:** líneas explicadas jugada por jugada, para verlas y practicarlas.
+- **Aperturas:** líneas explicadas jugada por jugada, para verlas y practicarlas, con qué responder si el rival juega otra cosa.
 - **Táctica:** mates, trucos para ganar material y finales.
-- **Jugar:** partida contra la máquina en cuatro niveles, con consejos, pistas y deshacer.
+- **Jugar:** partida contra la máquina en cuatro niveles, con el porqué de cada jugada, las opciones del jugador, pistas, deshacer y repaso de la partida.
 
-Archivos: `motor.js` (reglas y búsqueda), `lecciones.js` (contenido del curso), `juego.js` (pantalla).
+Archivos: `motor.js` (reglas y búsqueda), `explica.js` (el porqué de las jugadas), `lecciones.js` (contenido del curso), `juego.js` (pantalla).
 
 Fichas de Colin M.L. Burnett, Wikimedia Commons (licencia BSD/GFDL/GPL).
 

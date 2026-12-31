@@ -7,7 +7,7 @@ set -euo pipefail
 sal=$(realpath -m "$1"); FIRMA=$(realpath "$FIRMA"); export CLAVE; cd "$(dirname "$0")"
 jar=/usr/lib/android-sdk/platforms/android-23/android.jar; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/assets" "$t/clases"
-cp ../motor.js ../lecciones.js ../juego.js fuentes/* "$t/assets/"
+cp ../motor.js ../explica.js ../lecciones.js ../juego.js fuentes/* "$t/assets/"
 sed -e 's|https://fonts.googleapis.com/css2[^"]*|fuentes.css|' -e 's|solo en este navegador|solo en este teléfono|' ../index.html > "$t/assets/index.html"
 ! grep -q googleapis "$t/assets/index.html"
 aapt package -f -M AndroidManifest.xml -S res -A "$t/assets" -I "$jar" -F "$t/a.apk"
