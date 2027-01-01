@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<title>Mundo al Día</title>
+<meta name="claude:search" content="Aplicación en español de Colombia para aprender y vivir mejor informado. Un archipiélago ilustrado de ocho islas (dinero, inteligencia artificial, salud, mente, derechos, negocio, seguridad digital y criterio) con 32 lecciones cortas, preguntas y una acción por día. Incluye radar de cifras con fuentes, rutina diaria con racha y calculadoras de deuda, ahorro, colchón y detector de estafas. Mar petróleo, papel crema y amarillo. Similar a un Duolingo para la vida.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gabarito:wght@600;800&display=swap">
+<style>
+:root{--mar:#0f3a42;--hondo:#0a2b32;--alto:#1a4e57;--ink:#fbf3e4;--sua:#b9d3d2;--papel:#fbf3e4;--papel2:#f0e2c6;--tinta:#13272d;--tenue:#4b5f62;--sol:#ffd447;--coral:#cf6246;--coralt:#a83f24}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--mar)}
+body{margin:0;background:var(--mar);color:var(--ink);color-scheme:dark;font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1200px;margin:auto;padding-inline:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding-block:14px}
+h1,h2,h3,.cifra{font-family:Gabarito,Figtree,sans-serif;line-height:1.1;text-wrap:balance}
+h1{font-size:28px;font-weight:800;margin:0 auto 0 0}h1 a{color:inherit;text-decoration:none}
+h2{font-size:34px;font-weight:800;margin:0 0 8px}h3{font-size:21px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--sol)}
+button,input,textarea{font:inherit;color:inherit}
+button{font-weight:600;border:0;border-radius:10px;min-height:44px;padding:10px 18px;cursor:pointer;background:var(--sol);color:var(--tinta)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--sol);outline-offset:2px}.papel :focus-visible{outline-color:var(--coralt)}
+nav{display:flex;gap:2px;background:var(--hondo);border-radius:14px;padding:4px}
+nav a{display:grid;place-items:center;min-height:44px;padding:0 15px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
+nav a[aria-current]{background:var(--ink);color:var(--tinta)}
+main{padding-bottom:48px;min-height:70vh}
+.papel{background:var(--papel);color:var(--tinta);color-scheme:light;border-radius:16px;padding:clamp(18px,3vw,30px)}
+.papel a{color:var(--coralt)}
+.sua{color:var(--sua)}.papel .sua{color:var(--tenue)}
+small,.chico{font-size:14px}
+
+#hoy{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin-bottom:8px}
+#hoy>div{flex:1 1 340px}#hoy h2{margin-bottom:4px}#hoy p{margin:0}
+#mapa{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 10px;margin-inline:calc(50% - 50vw);padding:6px max(16px,calc(50vw - 600px)) 44px;background:radial-gradient(ellipse at 50% 45%,#2b7f86,#1b5d66 55%,var(--mar) 78%)}
+.isla{color:var(--ink);text-align:center;text-decoration:none;display:block;border-radius:20px;padding-bottom:6px}
+.isla:nth-child(even){transform:translateY(34px)}
+.isla svg{display:block;width:100%;height:auto;overflow:visible;transition:transform .25s}
+.isla:hover svg{transform:translateY(-6px)}
+.isla b{display:block;font:600 19px/1.15 Gabarito,Figtree,sans-serif;margin-top:-6px}
+.isla span{font-size:14px;color:#d5e8e6}
+.isla.sig b::after{content:"Sigue aquí";display:table;margin:5px auto 2px;background:var(--sol);color:var(--tinta);border-radius:8px;padding:3px 10px;font:700 14px/1.3 Figtree,sans-serif}
+
+.portada{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px;align-items:center;margin-bottom:10px}
+.volver{display:inline-flex;align-items:center;min-height:44px}
+details{background:var(--papel);color:var(--tinta);color-scheme:light;border-radius:14px;margin-bottom:10px}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:14px;padding:16px 20px;font:600 20px/1.2 Gabarito,Figtree,sans-serif;border-radius:14px}
+summary::-webkit-details-marker{display:none}
+summary i{flex:none;width:28px;height:28px;border:2px solid var(--tinta);border-radius:50%;display:grid;place-items:center;font:700 15px/1 Figtree,sans-serif}
+.ok summary i{background:var(--sol)}.ok summary i::before{content:"✓"}
+.cuerpo{padding:0 20px 22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px 34px}
+.cuerpo h3{font-size:17px;margin-top:10px}
+.accion{background:var(--sol);border-radius:12px;padding:12px 16px}.accion h3{margin-top:0}.accion p{margin:0}
+.ops{display:grid;gap:8px;margin-bottom:12px}
+.ops button{background:var(--papel2);text-align:left;font-weight:400}
+.ops button.si{background:#14606a;color:#fff;font-weight:600}.ops button.no{background:#f0c3b3;text-decoration:line-through}
+.ops button:disabled{opacity:1}
+
+.cifras{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:26px 34px}
+.cifra{font-size:32px;font-weight:800;margin:0}
+.cifras p:not(.cifra){margin-bottom:4px;font-size:15.5px}
+.cifras a,.fuentes a{display:inline-block;padding:6px 0}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;margin-top:18px;align-items:start}
+.hondo{background:var(--hondo);border-radius:16px;padding:clamp(18px,3vw,30px)}
+.temas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.temas button{background:var(--alto);color:var(--ink)}
+label{font-weight:600;display:block}
+input:not([type=checkbox]),textarea{display:block;width:100%;min-height:46px;font-size:16px;font-weight:400;padding:10px 12px;margin-top:4px;border:1.5px solid #7f8f8b;border-radius:10px;background:#fff;color:var(--tinta)}
+textarea{resize:vertical;min-height:84px;margin-bottom:12px}
+#resp{white-space:pre-line;max-width:70ch;overflow-wrap:anywhere}#resp:not(:empty){margin-top:16px}
+#citas a{display:block;padding:5px 0;overflow-wrap:anywhere}
+.fuentes{list-style:none;margin:0;padding:0}
+
+.marca{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 0;cursor:pointer;font-weight:400;border-bottom:1px solid #13272d26}
+.marca input{flex:none;width:26px;height:26px;margin:0;accent-color:#14606a}
+.semanas{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0 18px;max-width:440px}
+.semanas span{aspect-ratio:1;border-radius:9px;background:var(--alto);display:grid;place-items:center;font-size:14px}
+.semanas .c1{background:#5b7f6a}.semanas .c2{background:#b3a753;color:var(--tinta)}.semanas .c3{background:var(--sol);color:var(--tinta);font-weight:700}
+.semanas .h{outline:2px solid var(--ink);outline-offset:1px}
+.progreso{display:grid;gap:9px}.progreso a{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr) 2.4em;gap:12px;align-items:center;color:var(--ink);text-decoration:none;min-height:30px}
+.barra{height:12px;border-radius:6px;background:var(--alto);overflow:hidden}.barra i{display:block;height:100%;background:var(--sol)}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:14px 0 18px;align-items:end}
+.sal .cifra{color:var(--coralt)}
+.cmp{display:grid;gap:4px;margin-top:10px}.cmp div{background:#14606a;color:#fff;border-radius:6px;padding:7px 10px;white-space:nowrap;min-width:fit-content}.cmp div+div{background:var(--coralt)}
+footer{padding-block:20px 90px;color:var(--sua);font-size:14px}footer button{background:var(--alto);color:var(--ink);margin:0 8px 8px 0}
+.ancha{grid-column:1/-1}
+[hidden]{display:none!important}
+@media(max-width:700px){
+ h2{font-size:28px}
+ #mapa{grid-template-columns:repeat(2,minmax(0,1fr));background:linear-gradient(var(--mar),#1f6a72 12%,#1b5d66 85%,var(--mar))}.isla:nth-child(even){transform:translateY(26px)}.isla b{font-size:17px}
+ .portada{grid-template-columns:minmax(0,1fr)}.portada svg{max-width:210px;margin:auto}.portada>:last-child{order:-1}
+ nav{position:fixed;z-index:5;left:0;right:0;bottom:0;border-radius:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--alto)}nav a{flex:1;padding:0 2px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <h1><a href="#mundo">Mundo al Día</a></h1>
+ <nav aria-label="Secciones"><a href="#mundo">Mundo</a><a href="#radar">Radar</a><a href="#rutina">Rutina</a><a href="#cuentas">Cuentas</a></nav>
+</header>
+<main id="main" tabindex="-1" style="outline:0"></main>
+<footer>
+ <p id="guardado">Tu avance se guarda en este dispositivo.</p>
+ <p>Nadie puede certificar que estés por encima del 99 %. Lo que sí puedes medir es cuántos días apareces y qué haces con lo que aprendes. El contenido es educativo y no reemplaza a un asesor financiero, un abogado o un médico.</p>
+ <p>Molina Legacy</p>
+</footer>
+<script src="islas.js"></script>
+<script src="contenido.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
