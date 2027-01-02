@@ -2,6 +2,8 @@ package co.molinalegacy.musica
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import android.util.Size
 import androidx.compose.foundation.Canvas
@@ -49,24 +51,47 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
 
-private val portadas = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+internal val portadas = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
     override fun sizeOf(k: String, b: Bitmap) = b.allocationByteCount
 }
+private const val CHICA = 160
 private val sinPortada = java.util.Collections.synchronizedSet(HashSet<Long>())
 
-private fun leerPortada(ctx: Context, c: Cancion, lado: Int): Bitmap? =
+/** La miniatura que Android tiene lista. */
+private fun miniatura(ctx: Context, c: Cancion, lado: Int): Bitmap? =
     runCatching { ctx.contentResolver.loadThumbnail(c.uri, Size(lado, lado), null) }.getOrNull()
+
+/** La imagen original que viene dentro del MP3. */
+private fun incrustada(ctx: Context, c: Cancion, lado: Int): Bitmap? = runCatching {
+    val m = MediaMetadataRetriever()
+    try { m.setDataSource(ctx, c.uri); m.embeddedPicture } finally { m.release() }
+}.getOrNull()?.let { achicar(it, lado) }
+
+/** Abre la imagen con su lado corto en [lado], sin agrandarla; null si está dañada. */
+internal fun achicar(imagen: ByteArray, lado: Int): Bitmap? = runCatching {
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(imagen))) { d, info, _ ->
+        val parte = lado.toFloat() / minOf(info.size.width, info.size.height)
+        if (parte < 1) d.setTargetSize((info.size.width * parte).toInt().coerceAtLeast(1), (info.size.height * parte).toInt().coerceAtLeast(1))
+    }
+}.getOrNull()
+
+/** En grande manda la original; si no se puede, cualquier tamaño que haya antes que dejar el hueco. */
+internal fun buscarPortada(lado: Int, incrustada: (Int) -> Bitmap?, miniatura: (Int) -> Bitmap?): Bitmap? =
+    if (lado <= CHICA) miniatura(lado) ?: incrustada(lado)
+    else incrustada(lado) ?: listOf(lado, 320, CHICA).distinct().firstNotNullOfOrNull(miniatura)
 
 @Composable
 fun caratula(c: Cancion, lado: Int): Bitmap? {
     val ctx = LocalContext.current
     val llave = "${c.id}/$lado"
-    val b by produceState(portadas.get(llave), llave) {
-        value = portadas.get(llave)
-        if (value == null && c.id !in sinPortada) {
-            value = withContext(Dispatchers.IO) { leerPortada(ctx, c, lado) }
-            value?.let { portadas.put(llave, it) } ?: sinPortada.add(c.id)
+    fun lista() = portadas.get(llave) ?: portadas.get("${c.id}/$CHICA") // la chica, mientras llega la grande
+    val b by produceState(lista(), llave) {
+        value = lista()
+        if (portadas.get(llave) == null && (lado > CHICA || c.id !in sinPortada)) {
+            val hallada = withContext(Dispatchers.IO) { buscarPortada(lado, { incrustada(ctx, c, it) }, { miniatura(ctx, c, it) }) }
+            if (hallada != null) { portadas.put(llave, hallada); value = hallada } else if (lado <= CHICA) sinPortada.add(c.id)
         }
     }
     return b

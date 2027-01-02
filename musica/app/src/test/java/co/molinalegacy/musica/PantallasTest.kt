@@ -137,6 +137,30 @@ class PantallasTest {
         tocar("Ladera"); assertTrue(hechos.last().startsWith("tocar"))
     }
 
+    /** Si Android solo da la carátula chica, la rueda la muestra en vez de la nota. */
+    @Test fun caratulaEnLaRueda() {
+        val b = android.graphics.Bitmap.createBitmap(160, 160, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(b).apply { drawColor(0xFF1E6FA8.toInt()); drawCircle(80f, 80f, 45f, android.graphics.Paint().apply { color = 0xFFFF8A3D.toInt() }) }
+        portadas.put("${musica[1].id}/160", b)
+        try {
+            mando.sonando = Sonando(musica[1], true)
+            abrir(); regla.onAllNodesWithText("Café amargo").onLast().performClick(); regla.waitForIdle(); Thread.sleep(300); regla.waitForIdle(); foto("18-caratula")
+            val p = android.graphics.BitmapFactory.decodeFile("build/pantallas/18-caratula.png")
+            val centro = p.getPixel(p.width / 2, (p.height * .415f).toInt())
+            assertTrue(Integer.toHexString(centro), android.graphics.Color.red(centro) > 230 && android.graphics.Color.blue(centro) < 90)
+        } finally { portadas.evictAll() }
+    }
+
+    @Test fun buscaLaCaratulaDondeEste() {
+        fun b(n: Int) = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        assertEquals(700, buscarPortada(720, { b(700) }, { b(it) })!!.width)
+        assertEquals(160, buscarPortada(720, { null }, { if (it <= 160) b(it) else null })!!.width)
+        assertEquals(90, buscarPortada(160, { b(90) }, { null })!!.width); assertNull(buscarPortada(720, { null }, { null }))
+        val jpg = java.io.ByteArrayOutputStream().also { android.graphics.Bitmap.createBitmap(1500, 1000, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        achicar(jpg, 500)!!.let { assertEquals(750 to 500, it.width to it.height) }
+        assertEquals(1000, achicar(jpg, 2000)!!.height); assertNull(achicar(byteArrayOf(1, 2, 3), 720))
+    }
+
     @Test fun permisoYVacio() {
         var con by mutableStateOf(false)
         regla.setContent { Tema { if (con) Pantallas(Coleccion(emptyList()), Recuerdos(), mando, editar) else PedirPermiso { con = true } } }
