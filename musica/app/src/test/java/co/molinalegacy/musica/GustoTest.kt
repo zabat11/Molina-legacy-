@@ -16,7 +16,7 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 class GustoTest {
     @Test fun `va y vuelve sin perder nada`() {
-        val g = Gusto(Fondo.FOTO, "fondo-7.jpg", .5f, .25f, 0xFF1DB96A.toInt(), 1.15f, false, true).mover(Pieza.LISTAS, -1).alternar(Pieza.GENEROS)
+        val g = Gusto(Fondo.FOTO, "fondo-7.jpg", .5f, .25f, 0xFF1DB96A.toInt(), 1.15f, false, true).mover(Pieza.LISTAS, -1).alternar(Pieza.GENEROS).copy(pintura = false)
         assertEquals(g, Gusto.deTexto(g.aTexto()))
         assertEquals(listOf(Pieza.PARA_USTED, Pieza.LISTAS, Pieza.CUADRICULA), g.de(Grupo.INICIO))
         assertEquals(g, g.mover(Pieza.PARA_USTED, -1))

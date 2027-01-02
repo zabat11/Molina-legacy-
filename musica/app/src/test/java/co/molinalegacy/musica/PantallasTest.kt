@@ -307,4 +307,34 @@ class PantallasTest {
         boton("Ordenar"); tocar("Por título"); vez++; regla.waitForIdle()
         assertEquals(Orden.TITULO, ordenGuardado(androidx.test.core.app.ApplicationProvider.getApplicationContext())); assertTrue(de(raras[0]) < de(raras[1]))
     }
+
+    /** El fondo cambia de colores con la música, se mueve, no deja nada claro detrás de las letras, y la carátula queda igual. */
+    @Test fun pinturaLiquida() = conCaratulas {
+        fun leer(n: String) = android.graphics.BitmapFactory.decodeFile("build/pantallas/$n.png")
+        val colores = (1L..8L).map { portadas.get("$it/160") }
+        var t by mutableStateOf(0f); var ver by mutableStateOf(true)
+        mando.sonando = Sonando(musica[1], true)
+        regla.setContent { Tema(gusto) { if (ver) Pintura(paleta(colores, 1), paleta(colores, 2), { 1f }, { t }) else androidx.compose.runtime.CompositionLocalProvider(LocalMusica provides musica) { ReproductorGrande(musica[1], false, mando, {}, {}, {}, {}, { gusto = it }, {}, {}) } } }
+        foto("29-pintura"); val a = leer("29-pintura"); t = 6f; regla.waitForIdle(); foto("29-pintura"); val b = leer("29-pintura")
+        var mueve = 0; var total = 0
+        for (x in 0 until a.width step 9) for (y in 0 until a.height step 9) {
+            total++; if (a.getPixel(x, y) != b.getPixel(x, y)) mueve++
+            val libre = contraste(0xFFFFFFFF.toInt(), b.getPixel(x, y)); assertTrue("$x,$y $libre", libre >= if (y > a.height * .68f) 4.5 else 3.0)
+        }
+        assertTrue("$mueve de $total", mueve > total / 3)
+        t = VUELTA; regla.waitForIdle(); foto("29-pintura"); val c = leer("29-pintura")
+        for (x in 0 until a.width step 40) for (y in 0 until a.height step 40) assertEquals(android.graphics.Color.red(a.getPixel(x, y)).toFloat(), android.graphics.Color.red(c.getPixel(x, y)).toFloat(), 12f)
+        ver = false; regla.waitForIdle(); Thread.sleep(400); regla.waitForIdle(); foto("29-pintura"); val con = leer("29-pintura")
+        gusto = gusto.copy(pintura = false); regla.waitForIdle(); foto("30-sin-pintura"); val sin = leer("30-sin-pintura")
+        for (d in -100..100 step 20) assertEquals("la carátula no se toca", sin.getPixel(sin.width / 2 + d, (sin.height * .38f).toInt()), con.getPixel(con.width / 2 + d, (con.height * .38f).toInt()))
+        assertNotEquals(sin.getPixel(30, sin.height / 2), con.getPixel(30, con.height / 2))
+    }
+
+    @Test fun porElFondoPasanTodas() {
+        val muchas = (1L..100L).map { cancion(it, "C$it", "A").copy(album = "Disco ${it % 90}") } + cancion(200, "Voz", "E", voz = true)
+        val b = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888); val salieron = HashSet<Long>()
+        val t = Tandas(muchas, 5); repeat(5) { assertEquals(FOTOS, t.siguiente { c -> salieron += c.id; b }.size) }
+        assertFalse(200L in salieron); assertTrue("${salieron.size}", salieron.size >= 95)
+        assertTrue(Tandas(muchas).siguiente { null }.isEmpty()); assertTrue(Tandas(emptyList()).siguiente { b }.isEmpty())
+    }
 }

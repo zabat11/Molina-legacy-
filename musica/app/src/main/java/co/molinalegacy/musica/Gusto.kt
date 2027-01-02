@@ -41,6 +41,8 @@ data class Gusto(
     val efecto: Efecto = Efecto.CRISTALES,
     val orden: List<Pieza> = Pieza.entries,
     val ocultas: Set<Pieza> = setOf(Pieza.SALTOS),
+    /** El fondo del reproductor: pintura líquida con las carátulas de toda la música. */
+    val pintura: Boolean = true,
 ) {
     fun de(g: Grupo) = orden.filter { it.grupo == g }
     fun visibles(g: Grupo) = de(g).filter { it !in ocultas }
@@ -56,7 +58,7 @@ data class Gusto(
 
     fun aTexto(): String = JSONObject()
         .put("fondo", fondo.name).put("foto", foto).put("desenfoque", desenfoque.toDouble()).put("oscuro", oscuro.toDouble()).put("color", color)
-        .put("tamano", tamano.toDouble()).put("redonda", redonda).put("gira", gira).put("efecto", efecto.name)
+        .put("tamano", tamano.toDouble()).put("redonda", redonda).put("gira", gira).put("efecto", efecto.name).put("pintura", pintura)
         .put("orden", JSONArray(orden.map { it.name })).put("ocultas", JSONArray(ocultas.map { it.name })).toString()
 
     companion object {
@@ -72,7 +74,7 @@ data class Gusto(
                 o.optString("foto").substringAfterLast('/'), parte("desenfoque", g.desenfoque), parte("oscuro", g.oscuro), (o.optInt("color", g.color) or (0xFF shl 24)).let { if (it == VIOLETA_VIEJO) VIOLETA else it },
                 o.optDouble("tamano", 1.0).toFloat().coerceIn(.8f, 1.4f), o.optBoolean("redonda", g.redonda), o.optBoolean("gira", g.gira),
                 Efecto.entries.firstOrNull { it.name == o.optString("efecto") } ?: g.efecto,
-                orden + (Pieza.entries - orden.toSet()), piezas("ocultas")?.toSet() ?: g.ocultas,
+                orden + (Pieza.entries - orden.toSet()), piezas("ocultas")?.toSet() ?: g.ocultas, o.optBoolean("pintura", g.pintura),
             )
         }
     }

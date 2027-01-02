@@ -154,6 +154,8 @@ private fun LazyListScope.parteColor(g: Gusto, poner: (Gusto) -> Unit) {
 }
 
 private fun LazyListScope.parteReproductor(g: Gusto, c: Cancion?, poner: (Gusto) -> Unit) {
+    item { Seccion("Detrás de la carátula") }
+    item { Interruptor("Pintura líquida", g.pintura, "El fondo se mueve suave, con los colores de las carátulas de toda su música") { poner(g.copy(pintura = it)) } }
     item { Seccion("Forma de la carátula") }
     item {
         Row(Modifier.padding(horizontal = Medida.grande)) {

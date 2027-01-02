@@ -66,7 +66,7 @@ fun Pantallas(
     val favoritas = remember(rec) { rec.favoritas.toSet() }
     val corazon: (Cancion) -> Unit = { c -> val si = c.clave !in favoritas; editar { marcarFavorita(c.clave, si) } }
 
-    Box(Modifier.fillMaxSize().background(Negro)) {
+    CompositionLocalProvider(LocalMusica provides (col?.musica ?: emptyList())) { Box(Modifier.fillMaxSize().background(Negro)) {
         FondoApp(mando.sonando.cancion, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             Box(Modifier.weight(1f).statusBarsPadding()) {
@@ -89,7 +89,7 @@ fun Pantallas(
         AnimatedVisibility(grande && mando.sonando.cancion != null, enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)), exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(260))) {
             mando.sonando.cancion?.let { c -> ReproductorGrande(c, c.clave in favoritas, mando, { grande = false }, { verCola = true }, { corazon(c) }, { opciones = c to null }, ajustes.aplicar, { grande = false; if (ruta.last().tipo != Tipo.SONIDO) abrir(Lugar(Tipo.SONIDO)) }) { dormir = true } }
         }
-    }
+    } }
     corregir?.let { c -> CorregirNombre(c, { corregir = null }) { ajustes.taller.corregir(listOf(c to it)) } }
     if (dormir) HojaDormir(mando, avisar) { dormir = false }
     if (verCola && col != null) HojaCola(col, mando) { verCola = false }

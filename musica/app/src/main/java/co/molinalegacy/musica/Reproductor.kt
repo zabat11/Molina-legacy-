@@ -83,6 +83,10 @@ internal fun buscarPortada(lado: Int, incrustada: (Int) -> Bitmap?, miniatura: (
     if (lado <= CHICA) miniatura(lado) ?: incrustada(lado)
     else incrustada(lado) ?: listOf(lado, 320, CHICA).distinct().firstNotNullOfOrNull(miniatura)
 
+/** La carátula chica, sin pantalla de por medio: la que ya esté a la mano o la que traiga la canción. */
+internal fun portadaChica(ctx: Context, c: Cancion): Bitmap? =
+    portadas.get("${c.id}/$CHICA") ?: if (c.id in sinPortada) null else buscarPortada(CHICA, { incrustada(ctx, c, it) }, { miniatura(ctx, c, it) }).also { if (it != null) portadas.put("${c.id}/$CHICA", it) else sinPortada.add(c.id) }
+
 @Composable
 fun caratula(c: Cancion, lado: Int): Bitmap? {
     val ctx = LocalContext.current
@@ -150,9 +154,14 @@ fun MiniReproductor(c: Cancion, mando: Mando, abrir: () -> Unit, cola: () -> Uni
     }
 }
 
-/** La foto o el negro que usted escogió; si no, la carátula bien difuminada. */
+/** La pintura líquida; si la apagó, la foto o el negro que usted escogió, o la carátula bien difuminada. */
 @Composable
-fun FondoReproductor(c: Cancion?) {
+fun FondoReproductor(c: Cancion?, suena: Boolean = false) {
+    if (LocalGusto.current.pintura) PinturaLiquida(c, suena) { FondoQuieto(c) } else FondoQuieto(c)
+}
+
+@Composable
+private fun FondoQuieto(c: Cancion?) {
     val fondo = LocalGusto.current.fondo
     if (fondo == Fondo.FOTO || fondo == Fondo.NEGRO) { FondoApp(c, Modifier.fillMaxSize()); return }
     val b = c?.let { portada(it, 160) }
@@ -196,7 +205,7 @@ fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () ->
             detectVerticalDragGestures({ y = 0f }, { if (y > 120.dp.toPx()) cerrar() }) { _, d -> y += d }
         },
     ) {
-        FondoReproductor(c)
+        FondoReproductor(c, mando.sonando.suena)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val acostado = maxWidth > maxHeight
             val mandos: @Composable (Modifier) -> Unit = { m ->
