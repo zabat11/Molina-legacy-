@@ -12,8 +12,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,8 +53,8 @@ internal fun Inicio(col: Coleccion, rec: Recuerdos, prop: Propuestas, mando: Man
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (col.musica.isNotEmpty()) item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Medida.borde, vertical = 4.dp), Arrangement.spacedBy(10.dp)) {
-                    if (paraUsted) BotonFuerte("Mi mezcla", Modifier.weight(1f), Icons.Rounded.AllInclusive) { mando.miMezcla() }
-                    BotonSuave("Aleatorio", Modifier.weight(1f), Icons.Rounded.Shuffle) { mando.mezclar(col.musica) }
+                    if (paraUsted) BotonFuerte("Mi mezcla", Modifier.weight(1f), Dibujos.MiMezcla) { mando.miMezcla() }
+                    BotonSuave("Aleatorio", Modifier.weight(1f), Dibujos.Aleatorio) { mando.mezclar(col.musica) }
                 }
             }
             g.visibles(Grupo.INICIO).forEach { bloque ->
@@ -83,13 +81,13 @@ internal fun Inicio(col: Coleccion, rec: Recuerdos, prop: Propuestas, mando: Man
                                 items(automaticas, { it.name }) { p -> ListaSola(p, cuenta(p), grupos[p].orEmpty()) { abrir(Lugar(Tipo.valueOf(p.name))) } }
                             }
                         }
-                        item { Titulo("Listas de reproducción", modifier = Modifier.padding(top = Medida.seccion, bottom = 4.dp)) { Boton(Icons.Rounded.Add, "Crear lista") { crear = true } } }
+                        item { Titulo("Listas de reproducción", modifier = Modifier.padding(top = Medida.seccion, bottom = 4.dp)) { Boton(Dibujos.Agregar, "Crear lista") { crear = true } } }
                         items(rec.listas, { it.id }) { l ->
                             val canciones = remember(col, l) { col.de(l.claves) }
-                            Renglon(l.nombre, cuantas(canciones.size), { Mosaico(canciones, Icons.Rounded.LibraryMusic, Modifier.size(Medida.portada)) }) { abrir(Lugar(Tipo.LISTA, "${l.id}")) }
+                            Renglon(l.nombre, cuantas(canciones.size), { Mosaico(canciones, Dibujos.Lista, Modifier.size(Medida.portada)) }) { abrir(Lugar(Tipo.LISTA, "${l.id}")) }
                         }
                         if (rec.listas.isEmpty()) item { Nota("Todavía no tiene listas suyas. Toque + para crear la primera.") }
-                        if (col.voces.isNotEmpty()) item { Renglon(Icons.Rounded.Mic, "Audios de voz", "${col.voces.size} de ElevenLabs, aparte de su música") { abrir(Lugar(Tipo.VOCES)) } }
+                        if (col.voces.isNotEmpty()) item { Renglon(Dibujos.Voz, "Audios de voz", "${col.voces.size} de ElevenLabs, aparte de su música") { abrir(Lugar(Tipo.VOCES)) } }
                     }
                 }
             }
@@ -105,16 +103,16 @@ private fun Encabezado(mando: Mando, dormir: () -> Unit, abrir: (Lugar) -> Unit)
         buildAnnotatedString { append("MOLINA "); withStyle(SpanStyle(Gris, fontWeight = FontWeight.Normal)) { append("MUSIC") } },
         Modifier.weight(1f).semantics { heading(); contentDescription = "Molina Music" }, letra.copy(Blanco, fontWeight = FontWeight.Bold, letterSpacing = .05.em), maxLines = 1, autoSize = TextAutoSize.StepBased(13.sp, letra.fontSize, .5.sp),
     )
-    if (mando.sonando.dormir != 0L) Boton(Icons.Rounded.Bedtime, "Temporizador", AcentoClaro, alTocar = dormir)
-    Boton(Icons.Rounded.Search, "Buscar") { abrir(Lugar(Tipo.BUSCAR)) }
-    Boton(Icons.Rounded.Palette, "A mi manera") { abrir(Lugar(Tipo.A_MI_MANERA)) }
+    if (mando.sonando.dormir != 0L) Boton(Dibujos.Luna, "Temporizador", AcentoClaro, alTocar = dormir)
+    Boton(Dibujos.Buscar, "Buscar", toque = AcentoClaro) { abrir(Lugar(Tipo.BUSCAR)) }
+    Boton(Dibujos.AMiManera, "A mi manera", toque = Acento) { abrir(Lugar(Tipo.A_MI_MANERA)) }
     Box {
         var menu by remember { mutableStateOf(false) }
-        Boton(Icons.Rounded.MoreVert, "Más opciones") { menu = true }
+        Boton(Dibujos.Menu, "Más opciones", toque = AcentoClaro) { menu = true }
         Menu(menu, { menu = false }) {
-            EnMenu("Sonido", Icons.Rounded.Equalizer) { menu = false; abrir(Lugar(Tipo.SONIDO)) }
-            EnMenu("Temporizador", Icons.Rounded.Bedtime) { menu = false; dormir() }
-            EnMenu("Ordenar mi música", Icons.Rounded.CleaningServices) { menu = false; abrir(Lugar(Tipo.ORDENAR)) }
+            EnMenu("Sonido", Dibujos.Sonido) { menu = false; abrir(Lugar(Tipo.SONIDO)) }
+            EnMenu("Temporizador", Dibujos.Luna) { menu = false; dormir() }
+            EnMenu("Ordenar mi música", Dibujos.Ordenar) { menu = false; abrir(Lugar(Tipo.ORDENAR)) }
         }
     }
 }
@@ -138,7 +136,7 @@ private fun ParaUsted(prop: Propuestas, mando: Mando, opciones: (Cancion) -> Uni
             Text(s.cancion.artista, Modifier.padding(top = 2.dp), Blanco.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.porque, Modifier.weight(1f).padding(end = 8.dp), Gris, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                Box(Modifier.size(44.dp).background(Acento, CircleShape), Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(26.dp), SobreAcento) }
+                Box(Modifier.size(44.dp).background(Acento, CircleShape), Alignment.Center) { Icono(Dibujos.Tocar, null, Modifier.size(26.dp), SobreAcento) }
             }
         }
     }
@@ -161,7 +159,7 @@ private fun CuadroGrande(p: Pieza, cuenta: String, canciones: List<Cancion>, mod
         dos.getOrNull(1)?.let { Portada(it, Modifier.align(Alignment.CenterEnd).size(46.dp), redonda = p == Pieza.ARTISTAS) }
         dos.firstOrNull()?.let { Box(Modifier.align(Alignment.CenterStart).background(Superficie, if (p == Pieza.ARTISTAS) CircleShape else Forma.portada).padding(end = 3.dp)) { Portada(it, Modifier.size(58.dp), redonda = p == Pieza.ARTISTAS) } }
     }
-    Icon(icono(p), null, Modifier.padding(14.dp).size(26.dp), AcentoClaro)
+    IconoMarca(icono(p), Modifier.padding(14.dp).size(30.dp))
     Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 12.dp, top = 76.dp)) {
         Text(p.nombre, color = Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         Text(cuenta, color = Gris, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
@@ -170,7 +168,7 @@ private fun CuadroGrande(p: Pieza, cuenta: String, canciones: List<Cancion>, mod
 
 @Composable
 private fun CuadroChico(p: Pieza, cuenta: String, modifier: Modifier, ir: () -> Unit) = Row(modifier.heightIn(min = 60.dp).clip(Forma.portadaGrande).background(Superficie).clickable(onClick = ir).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Icon(icono(p), null, Modifier.size(22.dp), AcentoClaro)
+    IconoMarca(icono(p), Modifier.size(26.dp))
     Column(Modifier.padding(start = 12.dp)) {
         Text(p.nombre, color = Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
         Text(cuenta, color = Gris, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
@@ -181,7 +179,7 @@ private fun CuadroChico(p: Pieza, cuenta: String, modifier: Modifier, ir: () -> 
 private fun ListaSola(p: Pieza, cuenta: String, canciones: List<Cancion>, ir: () -> Unit) = Column(Modifier.width(140.dp).clickable(onClick = ir)) {
     Box {
         Mosaico(canciones, icono(p), Modifier.size(140.dp), Forma.portadaGrande)
-        if (canciones.isNotEmpty()) Box(Modifier.padding(8.dp).size(32.dp).background(Negro.copy(alpha = .82f), CircleShape), Alignment.Center) { Icon(icono(p), null, Modifier.size(18.dp), AcentoClaro) }
+        if (canciones.isNotEmpty()) Box(Modifier.padding(8.dp).size(32.dp).background(Negro.copy(alpha = .82f), CircleShape), Alignment.Center) { IconoMarca(icono(p), Modifier.size(18.dp)) }
     }
     Text(p.nombre, Modifier.padding(top = 10.dp), Blanco, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
     Text(cuenta, color = Gris, maxLines = 1, style = MaterialTheme.typography.bodySmall)

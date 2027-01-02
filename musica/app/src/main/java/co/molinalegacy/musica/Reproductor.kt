@@ -25,10 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,7 +106,7 @@ fun Portada(c: Cancion, modifier: Modifier, redonda: Boolean = false, lado: Int 
     val b = portada(c, lado)
     Box(modifier.clip(if (redonda) CircleShape else forma).background(lerp(Superficie, Acento, .2f)), Alignment.Center) {
         if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Icon(if (c.voz) Icons.Rounded.Mic else Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(.4f), AcentoClaro)
+        else Icono(if (c.voz) Dibujos.Voz else Dibujos.Cancion, null, Modifier.fillMaxSize(.44f), Blanco, Acento)
     }
 }
 
@@ -144,9 +140,9 @@ fun MiniReproductor(c: Cancion, mando: Mando, abrir: () -> Unit, cola: () -> Uni
                 Text(c.titulo, color = Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 Text(c.artista, color = Gris, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
-            Boton(Icons.AutoMirrored.Rounded.QueueMusic, "Ver la cola", Gris, alTocar = cola)
-            Boton(if (mando.sonando.suena) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (mando.sonando.suena) "Pausar" else "Reproducir", Blanco, 32) { mando.alternar() }
-            Boton(Icons.Rounded.SkipNext, "Siguiente", Blanco, 28) { mando.siguiente() }
+            Boton(Dibujos.Lista, "Ver la cola", Gris, alTocar = cola)
+            Boton(if (mando.sonando.suena) Dibujos.Pausa else Dibujos.Tocar, if (mando.sonando.suena) "Pausar" else "Reproducir", Blanco, 32) { mando.alternar() }
+            Boton(Dibujos.Siguiente, "Siguiente", Blanco, 28) { mando.siguiente() }
         }
         Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(2.dp).clip(CircleShape).background(Color(0x26FFFFFF))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(if (c.duracion > 0) (p.toFloat() / c.duracion).coerceIn(0f, 1f) else 0f).background(Acento))
@@ -214,12 +210,12 @@ fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () ->
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Boton(Icons.Rounded.KeyboardArrowDown, "Cerrar", Blanco, 30, cerrar)
+                    Boton(Dibujos.Bajar, "Cerrar", Blanco, 30, alTocar = cerrar)
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Está sonando", color = Suave, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                         if (!c.voz && c.album != ALBUM_DESCONOCIDO) Text(c.album, color = Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
                     }
-                    if (c.voz) Spacer(Modifier.size(48.dp)) else Boton(Icons.Rounded.MoreVert, "Opciones", opciones)
+                    if (c.voz) Spacer(Modifier.size(48.dp)) else Boton(Dibujos.Menu, "Opciones", opciones)
                 }
                 if (acostado) Row(Modifier.weight(1f).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Rueda(c, mando.sonando.suena, avance, Modifier.weight(.8f).fillMaxHeight())
@@ -265,7 +261,7 @@ private fun Nombre(c: Cancion, favorita: Boolean, corazon: () -> Unit) = Row(Mod
         Text(c.titulo, color = Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
         Text(c.artista, Modifier.padding(top = 2.dp), Suave, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
     }
-    if (!c.voz && Pieza.CORAZON in LocalGusto.current) Boton(if (favorita) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (favorita) "Quitar de favoritas" else "Marcar favorita", if (favorita) AcentoClaro else Blanco, 28, corazon)
+    if (!c.voz && Pieza.CORAZON in LocalGusto.current) Boton(if (favorita) Dibujos.CorazonLleno else Dibujos.Corazon, if (favorita) "Quitar de favoritas" else "Marcar favorita", if (favorita) AcentoClaro else Blanco, 28, alTocar = corazon)
 }
 
 @Composable
@@ -281,12 +277,12 @@ private fun Avance(c: Cancion, avance: Float, mover: (Float) -> Unit, soltar: ()
 private fun Principales(mando: Mando) {
     val s = mando.sonando; val g = LocalGusto.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        if (Pieza.ALEATORIO !in g) Spacer(Modifier.size(48.dp)) else Boton(Icons.Rounded.Shuffle, if (s.aleatorio) "Quitar aleatorio" else "Aleatorio", if (s.aleatorio) AcentoClaro else Suave) { mando.aleatorio() }
-        Boton(Icons.Rounded.SkipPrevious, "Anterior", Blanco, 42) { mando.anterior() }
-        BotonRedondo(if (s.suena) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (s.suena) "Pausar" else "Reproducir", 72.dp) { mando.alternar() }
-        Boton(Icons.Rounded.SkipNext, "Siguiente", Blanco, 42) { mando.siguiente() }
+        if (Pieza.ALEATORIO !in g) Spacer(Modifier.size(48.dp)) else Boton(Dibujos.Aleatorio, if (s.aleatorio) "Quitar aleatorio" else "Aleatorio", if (s.aleatorio) AcentoClaro else Suave) { mando.aleatorio() }
+        Boton(Dibujos.Anterior, "Anterior", Blanco, 42) { mando.anterior() }
+        BotonRedondo(if (s.suena) Dibujos.Pausa else Dibujos.Tocar, if (s.suena) "Pausar" else "Reproducir", 72.dp) { mando.alternar() }
+        Boton(Dibujos.Siguiente, "Siguiente", Blanco, 42) { mando.siguiente() }
         if (Pieza.REPETIR !in g) Spacer(Modifier.size(48.dp)) else Boton(
-            if (s.repetir == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+            if (s.repetir == Player.REPEAT_MODE_ONE) Dibujos.RepetirUna else Dibujos.Repetir,
             when (s.repetir) { Player.REPEAT_MODE_ONE -> "Repite esta canción"; Player.REPEAT_MODE_ALL -> "Repite todo"; else -> "Repetir" },
             if (s.repetir == Player.REPEAT_MODE_OFF) Suave else AcentoClaro,
         ) { mando.repetir() }
@@ -297,17 +293,17 @@ private fun Principales(mando: Mando) {
 private fun Herramientas(c: Cancion, mando: Mando, escoger: Boolean, efectos: () -> Unit, dormir: () -> Unit, sonido: () -> Unit, cola: () -> Unit) {
     val g = LocalGusto.current; val hasta = mando.sonando.dormir
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        if (Pieza.EFECTOS in g) Boton(Icons.Rounded.GraphicEq, "Efectos de la rueda", if (escoger) AcentoClaro else Suave, alTocar = efectos)
+        if (Pieza.EFECTOS in g) Boton(Dibujos.Efectos, "Efectos de la rueda", if (escoger) AcentoClaro else Suave, alTocar = efectos)
         if (Pieza.SALTOS in g) {
-            Boton(Icons.Rounded.Replay10, "Atrás 10 segundos", Suave) { mando.ir((mando.posicion - 10_000).coerceAtLeast(0)) }
-            Boton(Icons.Rounded.Forward10, "Adelante 10 segundos", Suave) { mando.ir((mando.posicion + 10_000).coerceAtMost((c.duracion - 1000).coerceAtLeast(0))) }
+            Boton(Dibujos.Atras10, "Atrás 10 segundos", Suave) { mando.ir((mando.posicion - 10_000).coerceAtLeast(0)) }
+            Boton(Dibujos.Adelante10, "Adelante 10 segundos", Suave) { mando.ir((mando.posicion + 10_000).coerceAtMost((c.duracion - 1000).coerceAtLeast(0))) }
         }
         if (Pieza.DORMIR in g || hasta != 0L) Row(verticalAlignment = Alignment.CenterVertically) {
-            Boton(Icons.Rounded.Bedtime, "Temporizador", if (hasta != 0L) AcentoClaro else Suave, alTocar = dormir)
+            Boton(Dibujos.Luna, "Temporizador", if (hasta != 0L) AcentoClaro else Suave, alTocar = dormir)
             faltaParaDormir(hasta)?.let { Text(it, color = AcentoClaro, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
         }
-        Boton(Icons.Rounded.Equalizer, "Sonido", Suave, alTocar = sonido)
-        Boton(Icons.AutoMirrored.Rounded.QueueMusic, "Ver la cola", Suave, alTocar = cola)
+        Boton(Dibujos.Sonido, "Sonido", Suave, alTocar = sonido)
+        Boton(Dibujos.Lista, "Ver la cola", Suave, alTocar = cola)
     }
 }
 
@@ -318,7 +314,7 @@ private val ondaDeMuestra by lazy { Onda.deMuestra() }
 fun Efectos(actual: Efecto, color: Color, elegir: (Efecto) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Medida.grande, vertical = 4.dp)) {
     Efecto.entries.forEach { e ->
         Cuadro(e.nombre, e == actual, { elegir(e) }, Modifier.width(88.dp)) {
-            if (e == Efecto.NINGUNO) Icon(Icons.Rounded.Block, null, Modifier.size(26.dp), Gris)
+            if (e == Efecto.NINGUNO) Icono(Dibujos.NoSugerir, null, Modifier.size(26.dp), Gris)
             else { Canvas(Modifier.fillMaxSize().padding(5.dp)) { dibujar(e, ondaDeMuestra, color) }; Box(Modifier.fillMaxSize(PARTE_CARATULA * .86f).background(SuperficieAlta, CircleShape)) }
         }
     }
@@ -335,7 +331,7 @@ fun HojaCola(col: Coleccion, mando: Mando, cerrar: () -> Unit) {
             item { Titulo("A continuación", if (cola.isEmpty()) "No hay más canciones en la cola." else cuantas(cola.size), Modifier.padding(top = 12.dp, bottom = 4.dp)) }
             itemsIndexed(cola) { _, (i, id) ->
                 col.id(id)?.let { c ->
-                    FilaCancion(c, c.artista, false, null, { Boton(Icons.Rounded.Close, "Quitar de la cola", Gris) { mando.quitarDeCola(i); cambio = kotlin.math.abs(cambio) + 1 } }) { mando.irACola(i); cerrar() }
+                    FilaCancion(c, c.artista, false, null, { Boton(Dibujos.Cerrar, "Quitar de la cola", Gris) { mando.quitarDeCola(i); cambio = kotlin.math.abs(cambio) + 1 } }) { mando.irACola(i); cerrar() }
                 }
             }
         }
@@ -358,27 +354,27 @@ fun HojaOpciones(c: Cancion, enLista: Long?, favorita: Boolean, vetada: Boolean,
             }
             HorizontalDivider(Modifier.padding(horizontal = Medida.borde, vertical = 8.dp), color = Raya)
             if (elegir) {
-                Opcion(Icons.Rounded.Add, "Nueva lista") { crear = true }
+                Opcion(Dibujos.Agregar, "Nueva lista") { crear = true }
                 listas.forEach { l ->
                     val ya = c.clave in l.claves
-                    Opcion(if (ya) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.QueueMusic, if (ya) "${l.nombre} (ya está)" else l.nombre) {
+                    Opcion(if (ya) Dibujos.Listo else Dibujos.Lista, if (ya) "${l.nombre} (ya está)" else l.nombre) {
                         if (!ya) { editar { agregar(l.id, listOf(c.clave)) }; avisar("Agregada a «${l.nombre}»") }
                         cerrar()
                     }
                 }
             } else {
-                Opcion(Icons.Rounded.SkipNext, "Que suene después de esta") { mando.ponerDeSiguiente(listOf(c)); avisar("Suena después de esta"); cerrar() }
-                Opcion(Icons.AutoMirrored.Rounded.QueueMusic, "Poner al final de la cola") { mando.alFinal(listOf(c)); avisar("Agregada al final de la cola"); cerrar() }
-                Opcion(if (favorita) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (favorita) "Quitar de favoritas" else "Marcar favorita") { corazon(); cerrar() }
-                Opcion(Icons.AutoMirrored.Rounded.PlaylistAdd, "Agregar a una lista") { elegir = true }
-                Opcion(if (vetada) Icons.Rounded.CheckCircleOutline else Icons.Rounded.Block, if (vetada) "Volver a sugerírmela" else "No me la sugiera") {
+                Opcion(Dibujos.Despues, "Que suene después de esta") { mando.ponerDeSiguiente(listOf(c)); avisar("Suena después de esta"); cerrar() }
+                Opcion(Dibujos.Lista, "Poner al final de la cola") { mando.alFinal(listOf(c)); avisar("Agregada al final de la cola"); cerrar() }
+                Opcion(if (favorita) Dibujos.CorazonLleno else Dibujos.Corazon, if (favorita) "Quitar de favoritas" else "Marcar favorita") { corazon(); cerrar() }
+                Opcion(Dibujos.AgregarLista, "Agregar a una lista") { elegir = true }
+                Opcion(if (vetada) Dibujos.SiSugerir else Dibujos.NoSugerir, if (vetada) "Volver a sugerírmela" else "No me la sugiera") {
                     vetar(!vetada); avisar(if (vetada) "Puede volver a salir en las sugerencias" else "No saldrá más en las sugerencias"); cerrar()
                 }
-                if (enLista != null) Opcion(Icons.Rounded.RemoveCircleOutline, "Quitar de esta lista") { editar { quitar(enLista, listOf(c.clave)) }; cerrar() }
-                if (corregir != null) Opcion(Icons.Rounded.Edit, "Corregir nombre") { corregir(); cerrar() }
+                if (enLista != null) Opcion(Dibujos.Quitar, "Quitar de esta lista") { editar { quitar(enLista, listOf(c.clave)) }; cerrar() }
+                if (corregir != null) Opcion(Dibujos.Editar, "Corregir nombre") { corregir(); cerrar() }
                 val ctx = LocalContext.current
-                Opcion(Icons.Rounded.Share, "Compartir") { compartir(ctx, listOf(c)); cerrar() }
-                Opcion(Icons.Rounded.Person, "Ver más de ${c.artista}") { verArtista(); cerrar() }
+                Opcion(Dibujos.Compartir, "Compartir") { compartir(ctx, listOf(c)); cerrar() }
+                Opcion(Dibujos.Artista, "Ver más de ${c.artista}") { verArtista(); cerrar() }
             }
         }
     }

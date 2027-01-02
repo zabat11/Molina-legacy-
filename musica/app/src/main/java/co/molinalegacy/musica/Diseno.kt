@@ -15,10 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -47,7 +42,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Barra(titulo: String, volver: (() -> Unit)? = null, acciones: @Composable RowScope.() -> Unit = {}) =
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (volver != null) Boton(Icons.AutoMirrored.Rounded.ArrowBack, "Volver", volver) else Spacer(Modifier.width(14.dp))
+        if (volver != null) Boton(Dibujos.Volver, "Volver", volver) else Spacer(Modifier.width(14.dp))
         Text(titulo, Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() }, Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
         acciones()
     }
@@ -72,11 +67,11 @@ fun Nota(t: String, modifier: Modifier = Modifier) = Text(t, modifier.padding(ho
 // --- Botones ---
 
 @Composable
-fun Boton(icono: ImageVector, que: String, color: Color = Blanco, tam: Int = 24, alTocar: () -> Unit) =
-    IconButton(alTocar, Modifier.size(maxOf(48, tam + 16).dp)) { Icon(icono, que, Modifier.size(tam.dp), color) }
+fun Boton(icono: Dibujo, que: String, color: Color = Blanco, tam: Int = 24, toque: Color = color, alTocar: () -> Unit) =
+    IconButton(alTocar, Modifier.size(maxOf(48, tam + 16).dp)) { Icono(icono, que, Modifier.size(tam.dp), color, toque) }
 
 @Composable
-fun Boton(icono: ImageVector, que: String, alTocar: () -> Unit) = Boton(icono, que, Blanco, 24, alTocar)
+fun Boton(icono: Dibujo, que: String, alTocar: () -> Unit) = Boton(icono, que, Blanco, 24, alTocar = alTocar)
 
 /** Cede un poquito al tocarlo. */
 @Composable
@@ -88,22 +83,22 @@ private fun Modifier.cede(i: MutableInteractionSource): Modifier {
 
 /** El botón redondo de reproducir, igual en toda la app. */
 @Composable
-fun BotonRedondo(icono: ImageVector, que: String, tam: Dp = 52.dp, alTocar: () -> Unit) {
+fun BotonRedondo(icono: Dibujo, que: String, tam: Dp = 52.dp, alTocar: () -> Unit) {
     val i = remember { MutableInteractionSource() }
-    Box(Modifier.cede(i).size(tam).clip(CircleShape).background(Acento).clickable(i, LocalIndication.current, role = Role.Button, onClick = alTocar), Alignment.Center) { Icon(icono, que, Modifier.size(tam * .54f), SobreAcento) }
+    Box(Modifier.cede(i).size(tam).clip(CircleShape).background(Acento).clickable(i, LocalIndication.current, role = Role.Button, onClick = alTocar), Alignment.Center) { Icono(icono, que, Modifier.size(tam * .54f), SobreAcento) }
 }
 
 @Composable
-fun BotonFuerte(texto: String, modifier: Modifier = Modifier, icono: ImageVector? = null, si: Boolean = true, ocupado: Boolean = false, alTocar: () -> Unit) = BotonLargo(texto, modifier, icono, si, ocupado, Acento, SobreAcento, alTocar)
+fun BotonFuerte(texto: String, modifier: Modifier = Modifier, icono: Dibujo? = null, si: Boolean = true, ocupado: Boolean = false, alTocar: () -> Unit) = BotonLargo(texto, modifier, icono, si, ocupado, Acento, SobreAcento, alTocar)
 
 @Composable
-fun BotonSuave(texto: String, modifier: Modifier = Modifier, icono: ImageVector? = null, si: Boolean = true, alTocar: () -> Unit) = BotonLargo(texto, modifier, icono, si, false, SuperficieAlta, Blanco, alTocar)
+fun BotonSuave(texto: String, modifier: Modifier = Modifier, icono: Dibujo? = null, si: Boolean = true, alTocar: () -> Unit) = BotonLargo(texto, modifier, icono, si, false, SuperficieAlta, Blanco, alTocar)
 
 @Composable
-private fun BotonLargo(texto: String, modifier: Modifier, icono: ImageVector?, si: Boolean, ocupado: Boolean, fondo: Color, letra: Color, alTocar: () -> Unit) = Button(
+private fun BotonLargo(texto: String, modifier: Modifier, icono: Dibujo?, si: Boolean, ocupado: Boolean, fondo: Color, letra: Color, alTocar: () -> Unit) = Button(
     alTocar, modifier.heightIn(min = 48.dp), si && !ocupado, CircleShape, ButtonDefaults.buttonColors(fondo, letra, Superficie, Gris), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
 ) {
-    if (ocupado) CircularProgressIndicator(Modifier.size(18.dp), AcentoClaro, 2.dp) else if (icono != null) Icon(icono, null, Modifier.size(20.dp))
+    if (ocupado) CircularProgressIndicator(Modifier.size(18.dp), AcentoClaro, 2.dp) else if (icono != null) Icono(icono, null, Modifier.size(20.dp))
     if (ocupado || icono != null) Spacer(Modifier.width(8.dp))
     Text(texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
@@ -120,11 +115,11 @@ fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.()
 
 /** El cuadrito con icono que va al comienzo de una fila. */
 @Composable
-fun Sello(icono: ImageVector, tam: Dp = Medida.portada, color: Color = AcentoClaro) = Box(Modifier.size(tam).clip(Forma.portada).background(SuperficieAlta), Alignment.Center) { Icon(icono, null, Modifier.size(tam * .46f), color) }
+fun Sello(icono: Dibujo, tam: Dp = Medida.portada) = Box(Modifier.size(tam).clip(Forma.portada).background(SuperficieAlta), Alignment.Center) { IconoMarca(icono, Modifier.size(tam * .5f)) }
 
 /** Fila que lleva a otro lugar. */
 @Composable
-fun Renglon(icono: ImageVector, titulo: String, detalle: String, alTocar: () -> Unit) = Renglon(titulo, detalle, { Sello(icono) }, alTocar)
+fun Renglon(icono: Dibujo, titulo: String, detalle: String, alTocar: () -> Unit) = Renglon(titulo, detalle, { Sello(icono) }, alTocar)
 
 @Composable
 fun Renglon(titulo: String, detalle: String, antes: @Composable () -> Unit, alTocar: () -> Unit) =
@@ -134,14 +129,14 @@ fun Renglon(titulo: String, detalle: String, antes: @Composable () -> Unit, alTo
             Text(titulo, color = Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             Text(detalle, color = Gris, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Gris)
+        Icono(Dibujos.Seguir, null, color = Gris)
     }
 
 /** Una acción dentro de una hoja. */
 @Composable
-fun Opcion(icono: ImageVector, texto: String, alTocar: () -> Unit) =
+fun Opcion(icono: Dibujo, texto: String, alTocar: () -> Unit) =
     Row(Modifier.fillMaxWidth().clickable(onClick = alTocar).heightIn(min = 54.dp).padding(horizontal = Medida.borde, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icono, null, Modifier.size(Medida.icono), Gris)
+        IconoMarca(icono, Modifier.size(Medida.icono))
         Text(texto, Modifier.padding(start = 20.dp), Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
     }
 
@@ -218,8 +213,8 @@ fun Campo(que: String, valor: String, modifier: Modifier = Modifier, teclado: an
 fun Menu(abierto: Boolean, cerrar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) = DropdownMenu(abierto, cerrar, shape = Forma.tarjeta, containerColor = SuperficieAlta, content = contenido)
 
 @Composable
-fun EnMenu(texto: String, icono: ImageVector? = null, si: Boolean = false, alTocar: () -> Unit) = DropdownMenuItem(
-    { Text(texto, color = if (si) AcentoClaro else Blanco, style = MaterialTheme.typography.bodyLarge) }, alTocar, leadingIcon = icono?.let { { Icon(it, null, tint = Gris) } }, contentPadding = PaddingValues(horizontal = Medida.grande),
+fun EnMenu(texto: String, icono: Dibujo? = null, si: Boolean = false, alTocar: () -> Unit) = DropdownMenuItem(
+    { Text(texto, color = if (si) AcentoClaro else Blanco, style = MaterialTheme.typography.bodyLarge) }, alTocar, leadingIcon = icono?.let { { IconoMarca(it) } }, contentPadding = PaddingValues(horizontal = Medida.grande),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -241,8 +236,8 @@ fun Dialogo(titulo: String, si: String, alSi: () -> Unit, cerrar: () -> Unit, te
 
 /** Cuando no hay nada que mostrar se dice por qué y, si se puede, qué hacer. */
 @Composable
-fun Vacio(texto: String, icono: ImageVector = Icons.Rounded.MusicNote, accion: (@Composable () -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp), Arrangement.spacedBy(Medida.grande), Alignment.CenterHorizontally) {
-    Box(Modifier.size(72.dp).background(Superficie, CircleShape), Alignment.Center) { Icon(icono, null, Modifier.size(32.dp), AcentoClaro) }
+fun Vacio(texto: String, icono: Dibujo = Dibujos.Cancion, accion: (@Composable () -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp), Arrangement.spacedBy(Medida.grande), Alignment.CenterHorizontally) {
+    Box(Modifier.size(72.dp).background(Superficie, CircleShape), Alignment.Center) { IconoMarca(icono, Modifier.size(32.dp)) }
     Text(texto, color = Gris, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
     accion?.invoke()
 }
@@ -257,11 +252,11 @@ fun Cargando(texto: String, modifier: Modifier = Modifier) = Column(modifier, Ar
 
 /** Cuatro carátulas distintas del grupo, o una sola si no alcanzan. */
 @Composable
-fun Mosaico(canciones: List<Cancion>, icono: ImageVector, modifier: Modifier, forma: Shape = Forma.portada, lado: Int = 160) {
+fun Mosaico(canciones: List<Cancion>, icono: Dibujo, modifier: Modifier, forma: Shape = Forma.portada, lado: Int = 160) {
     val cuatro = remember(canciones) { canciones.asSequence().distinctBy { it.album + it.artista }.take(4).toList() }
     Box(modifier.clip(forma).background(SuperficieAlta), Alignment.Center) {
         when {
-            cuatro.isEmpty() -> Icon(icono, null, Modifier.fillMaxSize(.4f), AcentoClaro)
+            cuatro.isEmpty() -> IconoMarca(icono, Modifier.fillMaxSize(.4f))
             cuatro.size < 4 -> Portada(cuatro[0], Modifier.fillMaxSize(), lado = lado)
             else -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) { cuatro.chunked(2).forEach { par -> Row(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) { par.forEach { Portada(it, Modifier.weight(1f).fillMaxHeight(), forma = androidx.compose.ui.graphics.RectangleShape) } } } }
         }

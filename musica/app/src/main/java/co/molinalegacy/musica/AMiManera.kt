@@ -15,8 +15,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
@@ -106,7 +104,7 @@ fun AMiManera(a: Ajustes, muestra: Cancion?, avisar: (String) -> Unit, volver: (
                                 2 -> parteReproductor(g, muestra) { g = it }
                                 else -> listOf(Grupo.INICIO, Grupo.CUADROS, Grupo.LISTAS).forEach { piezas(it, g) { n -> g = n } }
                             }
-                            item { BotonSuave("Volver al diseño original", Modifier.padding(horizontal = Medida.grande, vertical = 20.dp).fillMaxWidth(), Icons.Rounded.RestartAlt, g != Gusto()) { g = Gusto() } }
+                            item { BotonSuave("Volver al diseño original", Modifier.padding(horizontal = Medida.grande, vertical = 20.dp).fillMaxWidth(), Dibujos.Original, g != Gusto()) { g = Gusto() } }
                         }
                     }
                 }
@@ -127,14 +125,14 @@ private fun LazyListScope.parteFondo(g: Gusto, pedirFoto: () -> Unit, c: Cancion
                     when (f) {
                         Fondo.LOBO -> Image(painterResource(R.drawable.lobo), null, Modifier.fillMaxSize().padding(6.dp))
                         Fondo.NEGRO -> Box(Modifier.fillMaxSize().background(Color.Black))
-                        Fondo.FOTO -> foto(g.foto).let { b -> if (b != null) Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(28.dp), AcentoClaro) }
-                        Fondo.CARATULA -> if (c != null) Portada(c, Modifier.fillMaxSize()) else Icon(Icons.Rounded.Album, null, Modifier.size(28.dp), AcentoClaro)
+                        Fondo.FOTO -> foto(g.foto).let { b -> if (b != null) Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else IconoMarca(Dibujos.AgregarFoto, Modifier.size(30.dp)) }
+                        Fondo.CARATULA -> if (c != null) Portada(c, Modifier.fillMaxSize()) else IconoMarca(Dibujos.Album, Modifier.size(30.dp))
                     }
                 }
             }
         }
     }
-    if (g.fondo == Fondo.FOTO) item { BotonSuave("Escoger otra foto", Modifier.padding(horizontal = Medida.grande, vertical = 12.dp), Icons.Rounded.Image, alTocar = pedirFoto) }
+    if (g.fondo == Fondo.FOTO) item { BotonSuave("Escoger otra foto", Modifier.padding(horizontal = Medida.grande, vertical = 12.dp), Dibujos.Foto, alTocar = pedirFoto) }
     if (g.fondo == Fondo.FOTO || g.fondo == Fondo.CARATULA) item {
         Tarjeta(Modifier.padding(top = 12.dp)) {
             Deslizador("Desenfoque", g.desenfoque) { poner(g.copy(desenfoque = it)) }
@@ -189,7 +187,7 @@ private fun Colores(actual: Int, elegir: (Int) -> Unit) = Column(Modifier.paddin
             Box(
                 Modifier.size(48.dp).selectable(si, role = Role.RadioButton) { android.graphics.Color.colorToHSV(c, hsv); tono = hsv[0]; elegir(c) }.border(2.dp, if (si) Blanco else Color.Transparent, CircleShape).padding(5.dp).clip(CircleShape).background(Color(c)).semantics { contentDescription = nombre },
                 Alignment.Center,
-            ) { if (si) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), Color(encima(c))) }
+            ) { if (si) Icono(Dibujos.Listo, null, Modifier.size(20.dp), Color(encima(c))) }
         }
     }
     Text(colores.firstOrNull { it.second == actual }?.first ?: "Color suyo", Modifier.padding(top = 14.dp), Blanco, style = MaterialTheme.typography.labelLarge)
@@ -202,13 +200,13 @@ private fun Colores(actual: Int, elegir: (Int) -> Unit) = Column(Modifier.paddin
 @Composable
 private fun FilaPieza(p: Pieza, visible: Boolean, mueve: Boolean, primera: Boolean, ultima: Boolean, modifier: Modifier, mover: (Int) -> Unit, alternar: () -> Unit) = Row(modifier.fillMaxWidth().padding(end = if (mueve) 4.dp else Medida.borde), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f).heightIn(min = 52.dp).toggleable(visible, role = Role.Switch) { alternar() }.padding(start = Medida.borde), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icono(p), null, Modifier.padding(end = 14.dp).size(22.dp), if (visible) AcentoClaro else Gris)
+        Icono(icono(p), null, Modifier.padding(end = 14.dp).size(24.dp), if (visible) Blanco else Gris, if (visible) Acento else Gris)
         Text(p.nombre, Modifier.weight(1f), if (visible) Blanco else Gris, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
         Palanca(visible)
     }
     if (mueve) {
-        IconButton({ mover(-1) }, enabled = !primera) { Icon(Icons.Rounded.KeyboardArrowUp, "Subir ${p.nombre}", tint = if (primera) Raya else Blanco) }
-        IconButton({ mover(1) }, enabled = !ultima) { Icon(Icons.Rounded.KeyboardArrowDown, "Bajar ${p.nombre}", tint = if (ultima) Raya else Blanco) }
+        IconButton({ mover(-1) }, enabled = !primera) { Icono(Dibujos.Subir, "Subir ${p.nombre}", color = if (primera) Raya else Blanco) }
+        IconButton({ mover(1) }, enabled = !ultima) { Icono(Dibujos.Bajar, "Bajar ${p.nombre}", color = if (ultima) Raya else Blanco) }
     }
 }
 
@@ -229,13 +227,13 @@ private fun Muestra(c: Cancion?, modifier: Modifier) = Row(modifier.fillMaxWidth
                         Text("Para usted ahora", color = Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                         Row(Modifier.fillMaxWidth().background(Superficie, RoundedCornerShape(8.dp)).padding(6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             if (c != null) Portada(c, Modifier.size(38.dp)) else bloque(Modifier.size(38.dp))
-                            Box(Modifier.size(22.dp).background(Acento, CircleShape), Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(14.dp), SobreAcento) }
+                            Box(Modifier.size(22.dp).background(Acento, CircleShape), Alignment.Center) { Icono(Dibujos.Tocar, null, Modifier.size(14.dp), SobreAcento) }
                         }
                     }
                     Pieza.CUADRICULA -> g.visibles(Grupo.CUADROS).take(4).chunked(2).forEach { par ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { par.forEach { Box(Modifier.weight(1f).height(28.dp).background(Superficie, RoundedCornerShape(6.dp)).padding(6.dp)) { Icon(icono(it), null, Modifier.size(16.dp), AcentoClaro) } } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { par.forEach { Box(Modifier.weight(1f).height(28.dp).background(Superficie, RoundedCornerShape(6.dp)).padding(6.dp)) { IconoMarca(icono(it), Modifier.size(16.dp)) } } }
                     }
-                    else -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { g.visibles(Grupo.LISTAS).take(3).forEach { Box(Modifier.weight(1f).aspectRatio(1f).background(SuperficieAlta, RoundedCornerShape(6.dp)), Alignment.Center) { Icon(icono(it), null, Modifier.size(16.dp), AcentoClaro) } } }
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { g.visibles(Grupo.LISTAS).take(3).forEach { Box(Modifier.weight(1f).aspectRatio(1f).background(SuperficieAlta, RoundedCornerShape(6.dp)), Alignment.Center) { IconoMarca(icono(it), Modifier.size(16.dp)) } } }
                 }
             }
         }
@@ -252,11 +250,11 @@ private fun Muestra(c: Cancion?, modifier: Modifier) = Row(modifier.fillMaxWidth
             }
             Text(c?.titulo ?: "Su canción", Modifier.fillMaxWidth(), Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Shuffle, null, Modifier.size(16.dp), if (Pieza.ALEATORIO in g) Blanco else Color.Transparent)
-                Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(22.dp), Blanco)
-                Box(Modifier.size(36.dp).background(Acento, CircleShape), Alignment.Center) { Icon(Icons.Rounded.Pause, null, Modifier.size(20.dp), SobreAcento) }
-                Icon(Icons.Rounded.SkipNext, null, Modifier.size(22.dp), Blanco)
-                Icon(Icons.Rounded.Repeat, null, Modifier.size(16.dp), if (Pieza.REPETIR in g) Blanco else Color.Transparent)
+                Icono(Dibujos.Aleatorio, null, Modifier.size(16.dp), if (Pieza.ALEATORIO in g) Blanco else Color.Transparent)
+                Icono(Dibujos.Anterior, null, Modifier.size(22.dp), Blanco)
+                Box(Modifier.size(36.dp).background(Acento, CircleShape), Alignment.Center) { Icono(Dibujos.Pausa, null, Modifier.size(20.dp), SobreAcento) }
+                Icono(Dibujos.Siguiente, null, Modifier.size(22.dp), Blanco)
+                Icono(Dibujos.Repetir, null, Modifier.size(16.dp), if (Pieza.REPETIR in g) Blanco else Color.Transparent)
             }
         }
     }

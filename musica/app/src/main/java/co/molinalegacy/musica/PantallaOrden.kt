@@ -6,8 +6,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,12 +30,12 @@ fun Cancion.comoSeVe() = Nombre(titulo, artista.takeIf { it != ARTISTA_DESCONOCI
 @Composable
 fun PantallaOrdenar(col: Coleccion, t: Taller, volver: () -> Unit, nombres: () -> Unit, repetidas: () -> Unit, ocultar: () -> Unit) = Column {
     Barra("Ordenar mi música", volver)
-    if (t.pendientes > 0) Renglon(Icons.Rounded.Healing, "Recuperar lo que quedó a medias", "El teléfono se apagó mientras se corregía: ${cuantas(t.pendientes)}", t.rescatar)
+    if (t.pendientes > 0) Renglon(Dibujos.Recuperar, "Recuperar lo que quedó a medias", "El teléfono se apagó mientras se corregía: ${cuantas(t.pendientes)}", t.rescatar)
     if (t.puede) {
-        Renglon(Icons.Rounded.DriveFileRenameOutline, "Nombres por corregir", if (col.porCorregir.isEmpty()) "Todos están bien" else cuantas(col.porCorregir.size), nombres)
-        Renglon(Icons.Rounded.ContentCopy, "Canciones repetidas", col.repetidas.sumOf { it.size - 1 }.let { if (it == 0) "No hay" else if (it == 1) "Sobra 1" else "Sobran $it" }, repetidas)
+        Renglon(Dibujos.Renombrar, "Nombres por corregir", if (col.porCorregir.isEmpty()) "Todos están bien" else cuantas(col.porCorregir.size), nombres)
+        Renglon(Dibujos.Repetidas, "Canciones repetidas", col.repetidas.sumOf { it.size - 1 }.let { if (it == 0) "No hay" else if (it == 1) "Sobra 1" else "Sobran $it" }, repetidas)
     }
-    Renglon(Icons.Rounded.FolderOff, "Carpetas ocultas", col.todasLasCarpetas.count { it.first in col.ocultas }.let { if (it == 0) "Ninguna" else if (it == 1) "1 carpeta" else "$it carpetas" }, ocultar)
+    Renglon(Dibujos.Oculta, "Carpetas ocultas", col.todasLasCarpetas.count { it.first in col.ocultas }.let { if (it == 0) "Ninguna" else if (it == 1) "1 carpeta" else "$it carpetas" }, ocultar)
     if (!t.puede) Text("Corregir nombres y quitar repetidas necesita Android 11 o más nuevo.", Modifier.padding(20.dp), Gris, style = MaterialTheme.typography.bodyMedium)
 }
 
@@ -60,7 +58,7 @@ fun PantallaNombres(col: Coleccion, t: Taller, volver: () -> Unit) {
     val marcadas = lista.filter { it.id !in sin }.take(300)
     Column(Modifier.fillMaxSize()) {
         Barra("Nombres por corregir", volver)
-        if (lista.isEmpty()) { Vacio("Todos los MP3 tienen bien escrito su nombre.", Icons.Rounded.Check); return@Column }
+        if (lista.isEmpty()) { Vacio("Todos los MP3 tienen bien escrito su nombre.", Dibujos.Listo); return@Column }
         Nota("La app ya los muestra bien; aquí quedan escritos dentro del MP3, para verlos igual en el carro o en otra app. La música y la carátula no cambian, y usted no pierde lo que la app ha aprendido.")
         LazyColumn(Modifier.weight(1f)) {
             items(lista, { it.id }) { c ->
@@ -83,7 +81,7 @@ fun PantallaRepetidas(col: Coleccion, t: Taller, volver: () -> Unit) {
     val sobran = col.repetidas.flatMap { g -> g.drop(1).filter { it.id !in quedan }.map { it to g[0] } }
     Column(Modifier.fillMaxSize()) {
         Barra("Canciones repetidas", volver)
-        if (col.repetidas.isEmpty()) { Vacio("No encontré canciones repetidas.", Icons.Rounded.Check); return@Column }
+        if (col.repetidas.isEmpty()) { Vacio("No encontré canciones repetidas.", Dibujos.Listo); return@Column }
         Nota("Arriba de cada grupo está la de mejor calidad, que se queda. Las marcadas van a la papelera del teléfono, donde duran 30 días por si se arrepiente.")
         LazyColumn(Modifier.weight(1f)) {
             col.repetidas.forEach { g ->

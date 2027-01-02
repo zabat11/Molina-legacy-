@@ -6,9 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -16,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -109,7 +105,7 @@ private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, prop: Propue
     fun grupo(g: List<Pair<String, List<Cancion>>>) = g.firstOrNull { it.first == lugar.cual }?.second.orEmpty()
     val varias = Varias(rec.listas, editar, avisar)
     /** Una lista con su portada; las automáticas llevan su nombre de siempre. */
-    @Composable fun lista(canciones: List<Cancion>, icono: ImageVector, titulo: String = lugar.tipo.nombre, redonda: Boolean = false, vacio: String = "No hay canciones aquí.", detalle: (Cancion) -> String = { it.artista }) =
+    @Composable fun lista(canciones: List<Cancion>, icono: Dibujo, titulo: String = lugar.tipo.nombre, redonda: Boolean = false, vacio: String = "No hay canciones aquí.", detalle: (Cancion) -> String = { it.artista }) =
         ListaCanciones(titulo, canciones, mando, volver, opciones, Cabeza(icono, redonda), varias = varias, vacio = vacio, detalle = detalle)
     when (lugar.tipo) {
         Tipo.INICIO -> Inicio(col, rec, prop, mando, editar, dormir, abrir, opciones)
@@ -126,30 +122,30 @@ private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, prop: Propue
         Tipo.CARPETAS -> Grupos(lugar.tipo, col.carpetas, volver, cambiar) { abrir(Lugar(Tipo.CARPETA, it)) }
         Tipo.GENEROS -> Grupos(lugar.tipo, col.generos, volver, cambiar) { abrir(Lugar(Tipo.GENERO, it)) }
         Tipo.CANCIONES -> ListaCanciones("Biblioteca", col.musica, mando, volver, opciones, varias = varias, ordenable = true, buscar = { abrir(Lugar(Tipo.BUSCAR)) }, encima = { Pestanas(lugar.tipo, cambiar) }, vacio = "No encontré música en el teléfono. Pase sus MP3 a la carpeta Music y vuelva a abrir la app.")
-        Tipo.ALBUM -> lista(grupo(col.albumes), Icons.Rounded.Album, lugar.cual)
-        Tipo.ARTISTA -> lista(grupo(col.artistas), Icons.Rounded.Person, lugar.cual, redonda = true)
-        Tipo.CARPETA -> lista(grupo(col.carpetas), Icons.Rounded.Folder, nombreCarpeta(lugar.cual))
-        Tipo.GENERO -> lista(grupo(col.generos), Icons.Rounded.LibraryMusic, lugar.cual)
+        Tipo.ALBUM -> lista(grupo(col.albumes), Dibujos.Album, lugar.cual)
+        Tipo.ARTISTA -> lista(grupo(col.artistas), Dibujos.Artista, lugar.cual, redonda = true)
+        Tipo.CARPETA -> lista(grupo(col.carpetas), Dibujos.Carpeta, nombreCarpeta(lugar.cual))
+        Tipo.GENERO -> lista(grupo(col.generos), Dibujos.Genero, lugar.cual)
         Tipo.VOCES -> ListaCanciones(lugar.tipo.nombre, col.voces, mando, volver, { _, _ -> }, mezcla = false)
-        Tipo.FAVORITAS -> lista(remember(col, rec) { col.de(rec.favoritas) }, Icons.Rounded.FavoriteBorder, vacio = "Toque el corazón de una canción y aparecerá aquí.")
-        Tipo.NUEVAS -> lista(col.nuevas, Icons.Rounded.MoreTime)
-        Tipo.RECIENTES -> lista(remember(col, rec) { col.de(rec.resumen.recientes) }, Icons.Rounded.History, vacio = "Aquí quedará lo último que escuche.")
-        Tipo.MAS -> lista(remember(col, rec) { col.de(rec.resumen.masEscuchadas.map { it.first }) }, Icons.Rounded.Star, vacio = "Escuche música y aquí verá sus favoritas de verdad.")
+        Tipo.FAVORITAS -> lista(remember(col, rec) { col.de(rec.favoritas) }, Dibujos.Favoritas, vacio = "Toque el corazón de una canción y aparecerá aquí.")
+        Tipo.NUEVAS -> lista(col.nuevas, Dibujos.Nuevas)
+        Tipo.RECIENTES -> lista(remember(col, rec) { col.de(rec.resumen.recientes) }, Dibujos.Recientes, vacio = "Aquí quedará lo último que escuche.")
+        Tipo.MAS -> lista(remember(col, rec) { col.de(rec.resumen.masEscuchadas.map { it.first }) }, Dibujos.Corona, vacio = "Escuche música y aquí verá sus favoritas de verdad.")
         Tipo.HACE_RATO -> {
             val porque = remember(prop) { prop.haceRato.associate { it.cancion.id to it.porque } }
-            lista(prop.haceRato.map { it.cancion }, Icons.Rounded.HourglassEmpty, detalle = { porque[it.id].orEmpty() }, vacio = "Aquí saldrán las que le gustan y lleva dos semanas o más sin poner. Apenas nos estamos conociendo.")
+            lista(prop.haceRato.map { it.cancion }, Dibujos.HaceRato, detalle = { porque[it.id].orEmpty() }, vacio = "Aquí saldrán las que le gustan y lleva dos semanas o más sin poner. Apenas nos estamos conociendo.")
         }
-        Tipo.VETADAS -> lista(remember(col, rec) { col.de(rec.vetadas) }, Icons.Rounded.Block, vacio = "No hay canciones por fuera de las sugerencias.")
+        Tipo.VETADAS -> lista(remember(col, rec) { col.de(rec.vetadas) }, Dibujos.NoSugerir, vacio = "No hay canciones por fuera de las sugerencias.")
         Tipo.LISTA -> {
             val l = rec.listas.firstOrNull { "${it.id}" == lugar.cual }
             var renombrar by remember { mutableStateOf(false) }
             var borrar by remember { mutableStateOf(false) }
             ListaCanciones(
-                l?.nombre.orEmpty(), remember(col, l) { col.de(l?.claves.orEmpty()) }, mando, volver, { c, _ -> opciones(c, l?.id) }, Cabeza(Icons.Rounded.LibraryMusic), varias = Varias(rec.listas, editar, avisar, l?.id),
+                l?.nombre.orEmpty(), remember(col, l) { col.de(l?.claves.orEmpty()) }, mando, volver, { c, _ -> opciones(c, l?.id) }, Cabeza(Dibujos.Lista), varias = Varias(rec.listas, editar, avisar, l?.id),
                 vacio = "Lista vacía. En cualquier canción toque ⋮ y luego «Agregar a una lista».",
             ) { cerrar ->
-                EnMenu("Cambiar nombre", Icons.Rounded.Edit) { cerrar(); renombrar = true }
-                EnMenu("Borrar lista", Icons.Rounded.DeleteOutline) { cerrar(); borrar = true }
+                EnMenu("Cambiar nombre", Dibujos.Editar) { cerrar(); renombrar = true }
+                EnMenu("Borrar lista", Dibujos.Borrar) { cerrar(); borrar = true }
             }
             if (l != null && renombrar) PedirNombre("Cambiar nombre", l.nombre, { renombrar = false }) { n -> editar { renombrarLista(l.id, n) } }
             if (l != null && borrar) Dialogo("¿Borrar «${l.nombre}»?", "Borrar", { borrar = false; volver(); editar { borrarLista(l.id) }; avisar("Lista borrada") }, { borrar = false }, "Las canciones siguen en su teléfono.")
@@ -159,27 +155,27 @@ private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, prop: Propue
 
 fun nombreCarpeta(ruta: String) = ruta.substringAfterLast('/').ifEmpty { "Memoria del teléfono" }
 
-fun icono(p: Pieza): ImageVector = when (p) {
-    Pieza.CANCIONES -> Icons.Rounded.MusicNote
-    Pieza.ALBUMES -> Icons.Rounded.Album
-    Pieza.ARTISTAS -> Icons.Rounded.Person
-    Pieza.CARPETAS -> Icons.Rounded.Folder
-    Pieza.GENEROS -> Icons.Rounded.LibraryMusic
-    Pieza.MEMORIA -> Icons.Rounded.Insights
-    Pieza.FAVORITAS -> Icons.Rounded.FavoriteBorder
-    Pieza.HACE_RATO -> Icons.Rounded.HourglassEmpty
-    Pieza.NUEVAS -> Icons.Rounded.MoreTime
-    Pieza.RECIENTES -> Icons.Rounded.History
-    Pieza.MAS -> Icons.Rounded.Star
-    Pieza.PARA_USTED -> Icons.Rounded.AutoAwesome
-    Pieza.CUADRICULA -> Icons.Rounded.GridView
-    Pieza.LISTAS -> Icons.AutoMirrored.Rounded.QueueMusic
-    Pieza.CORAZON -> Icons.Rounded.Favorite
-    Pieza.EFECTOS -> Icons.Rounded.GraphicEq
-    Pieza.SALTOS -> Icons.Rounded.Forward10
-    Pieza.DORMIR -> Icons.Rounded.Bedtime
-    Pieza.ALEATORIO -> Icons.Rounded.Shuffle
-    Pieza.REPETIR -> Icons.Rounded.Repeat
+fun icono(p: Pieza): Dibujo = when (p) {
+    Pieza.CANCIONES -> Dibujos.Cancion
+    Pieza.ALBUMES -> Dibujos.Album
+    Pieza.ARTISTAS -> Dibujos.Artista
+    Pieza.CARPETAS -> Dibujos.Carpeta
+    Pieza.GENEROS -> Dibujos.Genero
+    Pieza.MEMORIA -> Dibujos.Memoria
+    Pieza.FAVORITAS -> Dibujos.Favoritas
+    Pieza.HACE_RATO -> Dibujos.HaceRato
+    Pieza.NUEVAS -> Dibujos.Nuevas
+    Pieza.RECIENTES -> Dibujos.Recientes
+    Pieza.MAS -> Dibujos.Corona
+    Pieza.PARA_USTED -> Dibujos.ParaUsted
+    Pieza.CUADRICULA -> Dibujos.Cuadricula
+    Pieza.LISTAS -> Dibujos.Lista
+    Pieza.CORAZON -> Dibujos.CorazonLleno
+    Pieza.EFECTOS -> Dibujos.Efectos
+    Pieza.SALTOS -> Dibujos.Adelante10
+    Pieza.DORMIR -> Dibujos.Luna
+    Pieza.ALEATORIO -> Dibujos.Aleatorio
+    Pieza.REPETIR -> Dibujos.Repetir
 }
 
 @Composable

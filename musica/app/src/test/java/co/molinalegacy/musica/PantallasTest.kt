@@ -133,6 +133,24 @@ class PantallasTest {
     @Test @Config(qualifiers = "w800dp-h1180dp-hdpi") fun tableta() = enTamano("t")
     @Test fun letraMuyGrande() { gusto = Gusto(tamano = 1.3f, ocultas = emptySet()); enTamano("g") }
 
+    /** Todos los dibujos propios, en grande, en chiquito y de un solo color. Ninguno puede quedar vacío ni salirse de su cuadro. */
+    @Test fun dibujos() {
+        val todos = Dibujos::class.java.declaredFields.filter { it.type == Dibujo::class.java }.map { it.isAccessible = true; it.name to it.get(Dibujos) as Dibujo }
+        assertTrue(todos.size > 50)
+        todos.forEach { (n, d) ->
+            val r = android.graphics.RectF(); d.figura.computeBounds(r, true); val t = android.graphics.RectF(); d.toque.computeBounds(t, true); if (!t.isEmpty) r.union(t)
+            assertTrue("$n $r", r.width() > 60 && r.left >= 0 && r.top >= 0 && r.right <= 480 && r.bottom <= 480)
+        }
+        regla.setContent { Tema(Gusto()) { androidx.compose.foundation.layout.Column(Modifier.background(Negro)) { todos.chunked(6).forEach { f -> androidx.compose.foundation.layout.Row { f.forEach { (n, d) ->
+            androidx.compose.foundation.layout.Column(Modifier.size(66.dp, 74.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                IconoMarca(d, Modifier.size(38.dp))
+                androidx.compose.foundation.layout.Row { IconoMarca(d, Modifier.size(18.dp)); Icono(d, null, Modifier.size(18.dp), Gris) }
+                androidx.compose.material3.Text(n, color = Gris, maxLines = 1, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+            }
+        } } } } } }
+        foto("dibujos")
+    }
+
     /** El ícono en las formas que usan los teléfonos, el de un solo color y el de las notificaciones. */
     @Test fun iconos() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

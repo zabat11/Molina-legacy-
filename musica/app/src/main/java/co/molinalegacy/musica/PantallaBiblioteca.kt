@@ -20,9 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.*
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,13 +51,13 @@ internal fun Grupos(tipo: Tipo, grupos: List<Pair<String, List<Cancion>>>, volve
     Pestanas(tipo, cambiar)
     if (grupos.isEmpty()) Vacio("Aquí saldrá su música cuando la haya en el teléfono.")
     else if (tipo == Tipo.CARPETAS) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        items(grupos, { it.first }) { (ruta, canciones) -> Renglon(Icons.Rounded.Folder, nombreCarpeta(ruta), "${cuantas(canciones.size)} · ${ruta.ifEmpty { "Carpeta principal" }}") { abrir(ruta) } }
+        items(grupos, { it.first }) { (ruta, canciones) -> Renglon(Dibujos.Carpeta, nombreCarpeta(ruta), "${cuantas(canciones.size)} · ${ruta.ifEmpty { "Carpeta principal" }}") { abrir(ruta) } }
     } else LazyVerticalGrid(GridCells.Adaptive(132.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(Medida.grande, 8.dp, Medida.grande, 24.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(grupos, { it.first }) { (nombre, canciones) ->
             val artista = tipo == Tipo.ARTISTAS
             Column(Modifier.clip(Forma.tarjeta).clickable { abrir(nombre) }.padding(8.dp), horizontalAlignment = if (artista) Alignment.CenterHorizontally else Alignment.Start) {
                 val m = Modifier.fillMaxWidth().aspectRatio(1f)
-                if (tipo == Tipo.GENEROS) Mosaico(canciones, Icons.Rounded.LibraryMusic, m, Forma.portadaGrande) else Portada(canciones.first(), m, redonda = artista, lado = 320, forma = Forma.portadaGrande)
+                if (tipo == Tipo.GENEROS) Mosaico(canciones, Dibujos.Genero, m, Forma.portadaGrande) else Portada(canciones.first(), m, redonda = artista, lado = 320, forma = Forma.portadaGrande)
                 Text(nombre, Modifier.padding(top = 10.dp), Blanco, textAlign = if (artista) TextAlign.Center else null, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 Text(if (tipo == Tipo.ALBUMES) canciones.map { it.artista }.distinct().let { if (it.size == 1) it[0] else "Varios artistas" } else cuantas(canciones.size), color = Gris, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
@@ -86,7 +82,7 @@ fun FilaCancion(c: Cancion, detalle: String, suena: Boolean, opciones: (() -> Un
 ) {
     Box(Modifier.size(Medida.portada).clip(Forma.portada), Alignment.Center) {
         Portada(c, Modifier.fillMaxSize())
-        if (suena) Box(Modifier.fillMaxSize().background(Negro.copy(alpha = .66f)), Alignment.Center) { Icon(Icons.Rounded.GraphicEq, "Está sonando", Modifier.size(26.dp), AcentoClaro) }
+        if (suena) Box(Modifier.fillMaxSize().background(Negro.copy(alpha = .82f)), Alignment.Center) { Icono(Dibujos.Efectos, "Está sonando", Modifier.size(26.dp), AcentoClaro) }
     }
     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
         Text(c.titulo, color = if (suena) AcentoClaro else Blanco, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
@@ -96,11 +92,11 @@ fun FilaCancion(c: Cancion, detalle: String, suena: Boolean, opciones: (() -> Un
         }
     }
     accion()
-    if (opciones != null) Boton(Icons.Rounded.MoreVert, "Opciones de ${c.titulo}", Gris, alTocar = opciones)
+    if (opciones != null) Boton(Dibujos.Menu, "Opciones de ${c.titulo}", Gris, alTocar = opciones)
 }
 
 /** Portada y título en grande para un álbum, un artista o una lista. */
-internal class Cabeza(val icono: ImageVector, val redonda: Boolean = false)
+internal class Cabeza(val icono: Dibujo, val redonda: Boolean = false)
 
 private fun largo(ms: Long): String { val m = ms / 60_000; return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min" }
 
@@ -131,10 +127,10 @@ internal fun ListaCanciones(
     Column {
         if (marcadas.isNotEmpty() && varias != null) BarraVarias(marcadas, lista.size, varias, mando, { ids = lista.map { it.id } }, soltar)
         else Barra(if (cabeza == null || arriba) titulo else "", volver) {
-            if (actual >= 0 && lista.size > 12) Boton(Icons.Rounded.MyLocation, "Ir a la que suena") { alcance.launch { rollo.animateScrollToItem(actual + 1) } }
-            if (buscar != null) Boton(Icons.Rounded.Search, "Buscar", buscar)
+            if (actual >= 0 && lista.size > 12) Boton(Dibujos.Ubicar, "Ir a la que suena") { alcance.launch { rollo.animateScrollToItem(actual + 1) } }
+            if (buscar != null) Boton(Dibujos.Buscar, "Buscar", buscar)
             if (ordenable || menu != null) Box {
-                Boton(if (ordenable) Icons.AutoMirrored.Rounded.Sort else Icons.Rounded.MoreVert, if (ordenable) "Ordenar" else "Opciones de la lista") { abierto = true }
+                Boton(if (ordenable) Dibujos.Orden else Dibujos.Menu, if (ordenable) "Ordenar" else "Opciones de la lista") { abierto = true }
                 Menu(abierto, { abierto = false }) {
                     if (ordenable) Orden.entries.forEach { o -> EnMenu(o.nombre, si = o == orden) { orden = o; abierto = false } }
                     menu?.invoke { abierto = false }
@@ -154,11 +150,11 @@ internal fun ListaCanciones(
                 }
                 if (lista.isNotEmpty() && mezcla) Row(Modifier.fillMaxWidth().padding(start = Medida.borde, end = Medida.grande, top = 4.dp, bottom = 10.dp), Arrangement.spacedBy(10.dp, Alignment.End), Alignment.CenterVertically) {
                     if (cabeza == null) Text(cuenta, Modifier.weight(1f), Gris, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
-                    Box(Modifier.background(SuperficieAlta, CircleShape)) { Boton(Icons.Rounded.Shuffle, "Mezclar todo", Blanco) { mando.mezclar(lista) } }
-                    BotonRedondo(Icons.Rounded.PlayArrow, "Reproducir desde la primera") { mando.tocar(lista, 0) }
+                    Box(Modifier.background(SuperficieAlta, CircleShape)) { Boton(Dibujos.Aleatorio, "Mezclar todo", Blanco) { mando.mezclar(lista) } }
+                    BotonRedondo(Dibujos.Tocar, "Reproducir desde la primera") { mando.tocar(lista, 0) }
                 }
             }
-            if (lista.isEmpty()) item { Vacio(vacio, cabeza?.icono ?: Icons.Rounded.MusicNote) }
+            if (lista.isEmpty()) item { Vacio(vacio, cabeza?.icono ?: Dibujos.Cancion) }
             renglones(lista, mando, if (mezcla) opciones else null, detalle, marcadas.mapTo(HashSet()) { it.id }, if (varias == null || !mezcla) null else { id -> ids = if (id in ids) ids - id else ids + id })
         }
     }
@@ -177,26 +173,26 @@ private fun BarraVarias(marcadas: List<Cancion>, total: Int, v: Varias, mando: M
     val cuantas = cuantas(marcadas.size)
     fun listo(aviso: String) { v.avisar(aviso); soltar() }
     Row(Modifier.fillMaxWidth().background(Superficie).heightIn(min = 60.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Boton(Icons.Rounded.Close, "Dejar de seleccionar", soltar)
+        Boton(Dibujos.Cerrar, "Dejar de seleccionar", soltar)
         Text("${marcadas.size}", Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = "$cuantas seleccionadas" }, AcentoClaro, style = MaterialTheme.typography.titleLarge)
-        if (marcadas.size < total) Boton(Icons.Rounded.SelectAll, "Seleccionar todas", todas)
-        Boton(Icons.Rounded.PlayArrow, "Reproducir las seleccionadas") { mando.tocar(marcadas, 0); soltar() }
-        Boton(Icons.AutoMirrored.Rounded.PlaylistAdd, "Agregar a una lista") { elegir = true }
-        Boton(Icons.Rounded.MoreVert, "Más acciones") { hoja = true }
+        if (marcadas.size < total) Boton(Dibujos.Todas, "Seleccionar todas", todas)
+        Boton(Dibujos.Tocar, "Reproducir las seleccionadas") { mando.tocar(marcadas, 0); soltar() }
+        Boton(Dibujos.AgregarLista, "Agregar a una lista") { elegir = true }
+        Boton(Dibujos.Menu, "Más acciones") { hoja = true }
     }
     if (hoja) Hoja({ hoja = false }, "$cuantas") {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Opcion(Icons.Rounded.SkipNext, "Que suenen después de esta") { mando.ponerDeSiguiente(marcadas); listo("$cuantas: suenan después de esta") }
-            Opcion(Icons.AutoMirrored.Rounded.QueueMusic, "Poner al final de la cola") { mando.alFinal(marcadas); listo("$cuantas al final de la cola") }
-            Opcion(Icons.Rounded.FavoriteBorder, "Marcar favoritas") { v.editar { marcarFavoritas(claves) }; listo("$cuantas en favoritas") }
-            if (v.enLista != null) Opcion(Icons.Rounded.RemoveCircleOutline, "Quitar de esta lista") { v.editar { quitar(v.enLista, claves) }; listo("$cuantas por fuera de la lista") }
-            Opcion(Icons.Rounded.Share, "Compartir") { compartir(ctx, marcadas); soltar() }
+            Opcion(Dibujos.Despues, "Que suenen después de esta") { mando.ponerDeSiguiente(marcadas); listo("$cuantas: suenan después de esta") }
+            Opcion(Dibujos.Lista, "Poner al final de la cola") { mando.alFinal(marcadas); listo("$cuantas al final de la cola") }
+            Opcion(Dibujos.Corazon, "Marcar favoritas") { v.editar { marcarFavoritas(claves) }; listo("$cuantas en favoritas") }
+            if (v.enLista != null) Opcion(Dibujos.Quitar, "Quitar de esta lista") { v.editar { quitar(v.enLista, claves) }; listo("$cuantas por fuera de la lista") }
+            Opcion(Dibujos.Compartir, "Compartir") { compartir(ctx, marcadas); soltar() }
         }
     }
     if (elegir && !crear) Hoja({ elegir = false }, "Agregar a una lista") {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Opcion(Icons.Rounded.Add, "Nueva lista") { crear = true }
-            v.listas.forEach { l -> Opcion(Icons.Rounded.LibraryMusic, l.nombre) { v.editar { agregar(l.id, claves) }; listo("$cuantas en «${l.nombre}»") } }
+            Opcion(Dibujos.Agregar, "Nueva lista") { crear = true }
+            v.listas.forEach { l -> Opcion(Dibujos.Lista, l.nombre) { v.editar { agregar(l.id, claves) }; listo("$cuantas en «${l.nombre}»") } }
         }
     }
     if (crear) PedirNombre("Nueva lista", "", { crear = false; elegir = false }) { n -> v.editar { agregar(crearLista(n), claves) }; listo("$cuantas en «${n.trim()}»") }
@@ -219,16 +215,16 @@ internal fun Buscar(col: Coleccion, mando: Mando, volver: () -> Unit, opciones: 
     val halladas = remember(texto, col) { if (texto.isBlank()) emptyList() else filtrar(col.musica, texto) }
     Column(Modifier.imePadding()) {
         Row(Modifier.padding(start = 6.dp, end = Medida.grande, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Boton(Icons.AutoMirrored.Rounded.ArrowBack, "Volver", volver)
+            Boton(Dibujos.Volver, "Volver", volver)
             TextField(
                 texto, { texto = it }, Modifier.weight(1f).focusRequester(foco), singleLine = true, placeholder = { Text("Canción, artista o álbum", color = Gris, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                shape = CircleShape, leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Gris) }, trailingIcon = { if (texto.isNotEmpty()) Boton(Icons.Rounded.Close, "Borrar") { texto = "" } },
+                shape = CircleShape, leadingIcon = { Icono(Dibujos.Buscar, null, color = Gris) }, trailingIcon = { if (texto.isNotEmpty()) Boton(Dibujos.Cerrar, "Borrar") { texto = "" } },
                 colors = TextFieldDefaults.colors(focusedContainerColor = SuperficieAlta, unfocusedContainerColor = SuperficieAlta, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = AcentoClaro),
             )
         }
         when {
-            texto.isBlank() -> Vacio("Escriba lo que recuerde: un pedazo del título, el artista o el álbum. Las tildes no importan.", Icons.Rounded.Search)
-            halladas.isEmpty() -> Vacio("No encontré «${texto.trim()}» en su música.", Icons.Rounded.SearchOff)
+            texto.isBlank() -> Vacio("Escriba lo que recuerde: un pedazo del título, el artista o el álbum. Las tildes no importan.", Dibujos.Buscar)
+            halladas.isEmpty() -> Vacio("No encontré «${texto.trim()}» en su música.", Dibujos.SinHallar)
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item { Nota(cuantas(halladas.size)) }
                 renglones(halladas, mando, opciones)
@@ -259,10 +255,10 @@ internal fun MiMemoria(
                     }
                 }
                 Nota("Una escucha cuenta desde los 30 segundos. Todo queda en su teléfono, a menos que usted guarde una copia.", Modifier.padding(top = 6.dp, bottom = 10.dp))
-                Renglon(Icons.Rounded.Save, "Guardar una copia", "Historial, favoritas, listas y su diseño; la música no", guardarCopia)
-                Renglon(Icons.Rounded.Restore, "Recuperar una copia", "Se suma a lo que ya hay, sin borrar nada") { confirmar = true }
-                if (rec.vetadas.isNotEmpty()) Renglon(Icons.Rounded.Block, "No sugeridas", cuantas(col.de(rec.vetadas).size), verVetadas)
-                if (mas.isNotEmpty()) Titulo("Lo que más escucha", modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)) else Vacio("Ponga música y la app empieza a aprender de usted.", Icons.Rounded.Insights)
+                Renglon(Dibujos.Guardar, "Guardar una copia", "Historial, favoritas, listas y su diseño; la música no", guardarCopia)
+                Renglon(Dibujos.Recuperar, "Recuperar una copia", "Se suma a lo que ya hay, sin borrar nada") { confirmar = true }
+                if (rec.vetadas.isNotEmpty()) Renglon(Dibujos.NoSugerir, "No sugeridas", cuantas(col.de(rec.vetadas).size), verVetadas)
+                if (mas.isNotEmpty()) Titulo("Lo que más escucha", modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)) else Vacio("Ponga música y la app empieza a aprender de usted.", Dibujos.Memoria)
             }
             renglones(mas.map { it.first }, mando, opciones, { "${veces[it.id]}  ·  ${it.artista}" })
         }
