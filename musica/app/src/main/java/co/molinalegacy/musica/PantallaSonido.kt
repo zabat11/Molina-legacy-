@@ -43,6 +43,11 @@ fun PantallaSonido(s: Sonido, poner: (Sonido) -> Unit, volver: () -> Unit) = Col
             Deslizador("Paso suave", s.cruce.toFloat(), if (s.cruce == 0) "Apagado" else "${s.cruce} s", 0f..TOPE_CRUCE.toFloat(), TOPE_CRUCE - 1) { v -> poner(s.copy(cruce = v.roundToInt())) }
             Nota("El final de una canción se mezcla con el comienzo de la otra. Empieza a notarse desde la próxima; si usted salta a otra, el cambio es directo.")
         }
+        Tarjeta {
+            Interruptor("Adelanto de la siguiente", s.adelanto > 0, "A mitad de la canción se asoma un pedazo de la que sigue") { poner(s.copy(adelanto = if (it) 12 else 0)) }
+            if (s.adelanto > 0) Deslizador("Cuánto dura", s.adelanto.toFloat(), "${s.adelanto} s", ADELANTOS.first.toFloat()..ADELANTOS.last.toFloat(), ADELANTOS.last - ADELANTOS.first - 1) { v -> poner(s.copy(adelanto = v.roundToInt())) }
+            Nota("Si las dos pegan en ritmo y en tono, suenan juntas y a compás. Si no, la que suena baja el volumen mientras la otra se asoma.")
+        }
         Tarjeta { Interruptor("Volumen parejo", s.parejo, "Para que una canción no suene duro y la otra pasito. Las muy duras bajan un poco.") { poner(s.copy(parejo = it)) } }
     }
 }

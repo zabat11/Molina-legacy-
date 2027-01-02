@@ -65,7 +65,8 @@ class SonidoTest {
 
     @Test fun `va y vuelve`() {
         val s = Sonido(true, List(10) { it - 4f }, .5f, 6, true)
-        assertEquals(s, Sonido.deTexto(s.aTexto())); assertEquals(Sonido(), Sonido.deTexto("x")); assertEquals(12f, Sonido.deTexto("""{"bandas":[99],"cruce":80}""").bandas[0])
+        assertEquals(s, Sonido.deTexto(s.aTexto())); assertEquals(Sonido(cruce = 6), Sonido.deTexto("x")); assertEquals(0, Sonido.deTexto(Sonido().aTexto()).cruce)
+        assertEquals(6, Sonido.deTexto("""{"cruce":0}""").cruce); assertEquals(4, Sonido.deTexto("""{"cruce":4}""").cruce); assertEquals(12, Sonido.deTexto(Sonido(adelanto = 12).aTexto()).adelanto); assertEquals(12f, Sonido.deTexto("""{"bandas":[99],"cruce":80}""").bandas[0])
     }
 
     // --- Con el reproductor verdadero y un parlante de mentira que lo anota todo ---
@@ -74,6 +75,7 @@ class SonidoTest {
         val oido = java.io.ByteArrayOutputStream()
         private var va = 0L; private var inicio = -1L; private var acabo = false; private var pv = PlaybackParameters.DEFAULT
         private var bytes = 4
+        val formatos = LinkedHashSet<String>()
         private var sono = 0.0; private var antes = 0L; private var suena = false
         /** Cuadros que ya salieron: según el reloj de la prueba, 5 veces más rápido. */
         private fun sonados(): Double { val t = android.os.SystemClock.elapsedRealtimeNanos(); if (suena && antes > 0) sono = minOf(va.toDouble() / bytes, sono + (t - antes) * 5e-9 * HZ); antes = t; return sono }
@@ -82,10 +84,10 @@ class SonidoTest {
                 "supportsFormat" -> (a[0] as Format).sampleMimeType == MimeTypes.AUDIO_RAW && (a[0] as Format).pcmEncoding == C.ENCODING_PCM_16BIT
                 "getFormatSupport" -> if ((a[0] as Format).sampleMimeType == MimeTypes.AUDIO_RAW) AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY else AudioSink.SINK_FORMAT_UNSUPPORTED
                 "getFormatOffloadSupport" -> androidx.media3.exoplayer.audio.AudioOffloadSupport.DEFAULT_UNSUPPORTED
-                "configure" -> { bytes = (a[0] as Format).channelCount * 2; null }
+                "configure" -> { bytes = (a[0] as Format).channelCount * 2; formatos += "${(a[0] as Format).sampleRate}x${(a[0] as Format).channelCount}"; null }
                 "play" -> { sonados(); suena = true; null }
                 "pause" -> { sonados(); suena = false; null }
-                "handleBuffer" -> if (va / bytes - sonados() > HZ) false else { val b = (a[0] as ByteBuffer); if (inicio < 0) inicio = a[1] as Long; val r = ByteArray(b.remaining()); b.get(r); oido.write(r); va += r.size; true }
+                "handleBuffer" -> if (va / bytes - sonados() > HZ) false else { val b = (a[0] as ByteBuffer); if (inicio < 0) inicio = a[1] as Long else { val corrido = (a[1] as Long) - inicio - va / bytes * 1_000_000L / HZ; if (abs(corrido) > 200_000) inicio += corrido }; val r = ByteArray(b.remaining()); b.get(r); oido.write(r); va += r.size; true }
                 "getCurrentPositionUs" -> if (inicio < 0) Long.MIN_VALUE else inicio + (sonados() * 1_000_000 / HZ).toLong()
                 "playToEndOfStream" -> { acabo = true; null }
                 "isEnded" -> inicio < 0 || acabo && sonados() >= va / bytes
@@ -98,36 +100,38 @@ class SonidoTest {
                 else -> if (m.returnType == Boolean::class.java) false else null
             }
         } as AudioSink
-        fun cuadros(): ShortArray { val b = ByteBuffer.wrap(oido.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(); return ShortArray(b.remaining()).also(b::get) }
+        /** El canal izquierdo; el derecho tiene que ser igual, porque las canciones de prueba traen uno solo. */
+        fun cuadros(): ShortArray { val b = ByteBuffer.wrap(oido.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(); return ShortArray(b.remaining() / 2) { assertEquals(b[it * 2], b[it * 2 + 1]); b[it * 2] } }
     }
 
     private val HZ = 8000
     private fun ruido(semilla: Long, seg: Int) = Random(semilla).let { r -> ShortArray(HZ * seg) { (r.nextGaussian() * 3000).toInt().coerceIn(-15000, 15000).toShort() } }
-    private fun archivo(d: ShortArray): File {
+    private fun archivo(d: ShortArray, HZ: Int = this.HZ): File {
         val b = ByteBuffer.allocate(44 + d.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         b.put("RIFF".toByteArray()).putInt(36 + d.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(HZ).putInt(HZ * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(d.size * 2)
         d.forEach { b.putShort(it) }
         return File.createTempFile("son", ".wav").apply { writeBytes(b.array()); deleteOnExit() }
     }
 
-    private fun tocar(canciones: List<ShortArray>, volumen: Map<Int, Float> = emptyMap(), corrido: Int = 0, conPlayer: (ExoPlayer) -> Unit = {}): ShortArray {
+    private fun tocar(canciones: List<ShortArray>, volumen: Map<Int, Float> = emptyMap(), corrido: Int = 0, hz: List<Int> = canciones.map { HZ }, adelanto: Adelanto? = null, formatos: MutableSet<String> = HashSet(), conPlayer: (ExoPlayer) -> Unit = {}): ShortArray {
         val p = Parlante()
         val player = ExoPlayer.Builder(app, object : DefaultRenderersFactory(app) { override fun buildAudioSink(c: android.content.Context, f: Boolean, v: Boolean) = Salida(p.sink) }).build()
-        val archivos = canciones.map(::archivo)
+        val archivos = canciones.mapIndexed { i, d -> archivo(d, hz[i]) }
         val t = Tecnico(app, player, Barajador(player, emptyMap()), Memoria(app, null), { u, _ -> volumen[archivos.indexOfFirst { it.path == u.path }] }, { u, corte, seg ->
-            val d = canciones[archivos.indexOfFirst { it.path == u.path }]; val a = (corte * HZ / 1000 - HZ * 3 / 10).toInt()
-            Cola(Pcm(d.copyOfRange(a, minOf(d.size, a + HZ * 3 / 10 + seg * HZ)), HZ, 1), HZ * 3 / 10 + corrido)
-        })
+            val k = archivos.indexOfFirst { it.path == u.path }; val d = canciones[k]; val h = hz[k]; val a = (corte - 20_000).toInt() * h / 1000
+            armarCola(Pcm(d.copyOfRange(a, minOf(d.size, a + (20 + seg) * h)), h, 1), corte * 1000 - 20_000_000, corte * 1000, seg - 1).let { Cola(it.pcm, it.corte + corrido, it.cortaUs, it.fin) }
+        }, { x, _, _ -> adelanto.takeIf { x.mediaId == "1" } })
         player.addListener(t)
-        player.setMediaItems(canciones.mapIndexed { i, d -> cancion(i + 1L, "C$i", dur = d.size * 1000L / HZ).copy(uri = Uri.fromFile(archivos[i])).aItem().conCruce() })
+        player.setMediaItems(canciones.mapIndexed { i, d -> cancion(i + 1L, "C$i", dur = d.size * 1000L / hz[i]).copy(uri = Uri.fromFile(archivos[i])).aItem().conCruce() })
         player.prepare(); conPlayer(player)
         val limite = System.currentTimeMillis() + 15_000
         fun rodar(hasta: () -> Boolean) { while (!hasta() && System.currentTimeMillis() < limite) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10)); Thread.sleep(1) } }
-        rodar { player.playbackState == Player.STATE_READY && (Mesa.sonido.cruce == 0 || Mesa.cola != null) }
+        rodar { player.playbackState == Player.STATE_READY && (Mesa.sonido.cruce == 0 || Mesa.cola != null) && (adelanto == null || Mesa.adelanto != null) }
         player.play()
         rodar { player.playbackState == Player.STATE_ENDED || (player.pauseAtEndOfMediaItems && !player.playWhenReady) }
         assertTrue("no acabó", player.playbackState == Player.STATE_ENDED || player.pauseAtEndOfMediaItems)
         t.cerrar(); player.release()
+        formatos += p.formatos
         return p.cuadros()
     }
 
@@ -176,6 +180,68 @@ class SonidoTest {
         assertEquals(antes, orden()); assertEquals(4, player.currentMediaItemIndex)
         assertEquals(11, (0 until 12).count { player.getMediaItemAt(it).clippingConfiguration.endPositionMs == 195_000L })
         Mesa.poner(app, Sonido()); assertEquals(antes, orden())
+        t.cerrar(); player.release()
+    }
+
+    /** El "stop" entre canciones: tres segundos de silencio al final de una y uno al comienzo de la otra. */
+    @Test fun `no deja hueco aunque las canciones traigan silencio`() {
+        Mesa.poner(app, Sonido(cruce = 4))
+        val a = ruido(1, 46) + ShortArray(HZ * 3); val b = ShortArray(HZ) + ruido(2, 46)
+        val s = tocar(listOf(a, b))
+        val mudo = (0 until s.size - HZ / 20 step HZ / 20).count { d -> (d until d + HZ / 20).all { abs(s[it].toInt()) < 300 } }
+        assertEquals("décimas mudas", 0, mudo)
+        assertEquals((46 + 46 - 4).toDouble(), s.size / HZ.toDouble(), .2)
+        // Suena parejo durante todo el paso: ni se hunde ni salta.
+        fun fuerza(d: Int) = sqrt((d until d + HZ / 2).sumOf { s[it].toDouble() * s[it] } / (HZ / 2))
+        for (d in 40 * HZ..48 * HZ step HZ / 2) assertEquals("$d", 3000.0, fuerza(d), 350.0)
+    }
+
+    @Test fun `si cambia el formato el parlante no se cierra`() {
+        Mesa.poner(app, Sonido())
+        val formatos = HashSet<String>()
+        fun tonoDe(h: Int) = ShortArray(h * 46) { (sin(2 * PI * 440 * it / h) * 9000).toInt().toShort() }
+        val s = tocar(listOf(tonoDe(8000), tonoDe(11025)), hz = listOf(8000, 11025), formatos = formatos)
+        assertEquals(setOf("8000x2"), formatos)
+        assertEquals(92.0 * HZ, s.size.toDouble(), 60.0)
+        val z = s.copyOfRange(60 * HZ, 61 * HZ); assertEquals(880, (1 until z.size).count { (z[it] < 0) != (z[it - 1] < 0) }, 2)
+    }
+    private fun assertEquals(a: Int, b: Int, d: Int) = assertEquals(a.toDouble(), b.toDouble(), d.toDouble())
+
+    @Test fun `el remuestreo no ensucia`() {
+        for ((de, a) in listOf(48000 to 44100, 44100 to 48000, 22050 to 44100)) {
+            val r = Remuestreo(de, a, 2); var hecho = 0; var error = 0.0
+            val x = FloatArray(de * 2) { (sin(2 * PI * 1000 * (it / 2) / de) * .5).toFloat() }
+            var i = 0
+            while (i < de) { val n = minOf(777, de - i); val y = r.pasar(x.copyOfRange(i * 2, (i + n) * 2), n); for (k in 0 until r.cuadros) { if (hecho > 200) error = maxOf(error, abs(y[k * 2] - sin(2 * PI * 1000 * hecho / a) * .5)); hecho++ }; i += n }
+            assertEquals(a.toDouble(), hecho.toDouble(), 60.0); assertTrue("$de>$a $error", error < .001)
+        }
+    }
+
+    /** A los 20 s entra el pedazo, la otra baja, y después la canción sigue idéntica. */
+    @Test fun `el adelanto entra a la mitad y se va`() {
+        Mesa.poner(app, Sonido(adelanto = 8))
+        val a = ruido(1, 95); val b = ruido(2, 95); val p = ruido(3, 8)
+        val s = tocar(listOf(a, b), adelanto = Adelanto(Pcm(p, HZ, 1), 20_000_000, false, 1f))
+        assertEquals(a.size + b.size, s.size)
+        for (i in s.indices) if (i < 20 * HZ || i >= 28 * HZ) assertEquals("$i", (if (i < a.size) a[i] else b[i - a.size]).toInt(), s[i].toInt())
+        for (i in 22 * HZ until 26 * HZ) assertEquals("$i", a[i] * .18 + p[i - 20 * HZ], s[i].toDouble(), 2.0)
+    }
+
+    @Test fun `solo hay adelanto cuando toca`() {
+        Mesa.poner(app, Sonido(adelanto = 10))
+        val player = ExoPlayer.Builder(app).build(); val b = Barajador(player, emptyMap()); val pedidos = java.util.Collections.synchronizedList(ArrayList<String>())
+        val t = Tecnico(app, player, b, Memoria(app, null), { _, _ -> null }, { _, _, _ -> null }, { x, y, _ -> pedidos += "${x.mediaId}>${y.mediaId}"; Adelanto(Pcm(ShortArray(9), HZ, 1), 1, false, 1f) })
+        player.addListener(t)
+        fun quieto() { Thread.sleep(80); shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(40); shadowOf(Looper.getMainLooper()).idle() }
+        player.setMediaItems((1L..4L).map { cancion(it, "C$it", dur = if (it == 4L) 60_000 else 200_000).aItem() }); quieto()
+        assertEquals(listOf("1>2"), pedidos.toList()); assertNotNull(Mesa.adelanto)
+        player.removeMediaItem(1); quieto(); assertEquals("1>3", pedidos.last()); assertNotNull(Mesa.adelanto)
+        player.repeatMode = Player.REPEAT_MODE_ONE; quieto(); assertNull(Mesa.adelanto)
+        player.repeatMode = Player.REPEAT_MODE_OFF; quieto(); assertNotNull(Mesa.adelanto)
+        player.seekToNextMediaItem(); quieto(); assertNull("la que sigue es muy corta", Mesa.adelanto)
+        val n = pedidos.size
+        player.seekToPreviousMediaItem(); quieto(); assertEquals(n + 1, pedidos.size)
+        Mesa.poner(app, Sonido()); quieto(); assertNull(Mesa.adelanto)
         t.cerrar(); player.release()
     }
 }

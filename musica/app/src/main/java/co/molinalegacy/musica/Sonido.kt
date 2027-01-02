@@ -15,6 +15,8 @@ import kotlin.math.tan
 val tonos = intArrayOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 const val TOPE_DB = 12f
 const val TOPE_CRUCE = 12
+const val CRUCE_DE_FABRICA = 6
+val ADELANTOS = 8..20
 
 val preajustes = listOf(
     "Plano" to listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0), "Más bajos" to listOf(6, 6, 5, 3, 1, 0, 0, 0, 0, 0), "Voz clara" to listOf(-4, -3, -2, 0, 2, 4, 4, 3, 1, 0),
@@ -32,26 +34,36 @@ data class Sonido(
     /** Segundos en que se mezclan el final de una canción y el comienzo de la otra; 0 es sin mezcla. */
     val cruce: Int = 0,
     val parejo: Boolean = false,
+    /** Segundos de la canción siguiente que se asoman a mitad de la que suena; 0 es ninguno. */
+    val adelanto: Int = 0,
 ) {
     val cambiaTono get() = activo && (bajos > 0 || bandas.any { it != 0f })
 
-    fun aTexto(): String = JSONObject().put("activo", activo).put("bandas", JSONArray(bandas.map { it.toDouble() })).put("bajos", bajos.toDouble()).put("cruce", cruce).put("parejo", parejo).toString()
+    fun aTexto(): String = JSONObject().put("activo", activo).put("bandas", JSONArray(bandas.map { it.toDouble() })).put("bajos", bajos.toDouble()).put("cruce", cruce).put("parejo", parejo).put("adelanto", adelanto).put("v", 2).toString()
 
     companion object {
         fun deTexto(texto: String?): Sonido {
-            val o = runCatching { JSONObject(texto!!) }.getOrNull() ?: return Sonido()
+            val o = runCatching { JSONObject(texto!!) }.getOrNull() ?: return Sonido(cruce = CRUCE_DE_FABRICA)
             val b = o.optJSONArray("bandas")
             fun n(v: Double, a: Float, z: Float) = if (v.isNaN()) 0f else v.toFloat().coerceIn(a, z)
             return Sonido(
                 o.optBoolean("activo"), List(tonos.size) { n(b?.optDouble(it, 0.0) ?: 0.0, -TOPE_DB, TOPE_DB) },
-                n(o.optDouble("bajos", 0.0), 0f, 1f), o.optInt("cruce").coerceIn(0, TOPE_CRUCE), o.optBoolean("parejo"),
+                n(o.optDouble("bajos", 0.0), 0f, 1f), // Hasta la 2.2 la mezcla venía apagada y quedaba un hueco entre canciones.
+                o.optInt("cruce").coerceIn(0, TOPE_CRUCE).let { if (it == 0 && o.optInt("v") < 2) CRUCE_DE_FABRICA else it }, o.optBoolean("parejo"),
+                o.optInt("adelanto").let { if (it == 0) 0 else it.coerceIn(ADELANTOS) },
             )
         }
     }
 }
 
-/** El final de una canción ya decodificado. [corte] es el cuadro donde se supone que el reproductor la dejó. */
-data class Cola(val pcm: Pcm, val corte: Int)
+/**
+ * El final de una canción ya decodificado. [corte] es el cuadro donde se supone que el reproductor la dejó y [fin] donde se acaba la música.
+ * [cortaUs] es el punto de la canción donde hay que dejarla antes, porque lo que sigue es silencio.
+ */
+class Cola(val pcm: Pcm, val corte: Int, val cortaUs: Long = Long.MAX_VALUE, val fin: Int = pcm.cuadros)
+
+/** Un pedazo de la canción que sigue, listo para asomarse en [enUs] de la que suena: las dos [juntas], o la que suena de fondo. */
+class Adelanto(val pcm: Pcm, val enUs: Long, val juntas: Boolean, val fuerza: Float)
 
 /** Lo que el reproductor necesita saber para dar el sonido. Lo escriben las pantallas y el servicio; lo lee el hilo del audio. */
 object Mesa {
@@ -60,6 +72,7 @@ object Mesa {
     @Volatile var fuerza = 1f
     @Volatile var fuerzaSiguiente = 1f
     @Volatile var cola: Cola? = null
+    @Volatile var adelanto: Adelanto? = null
     /** Sube cuando la canción cambia de verdad en el parlante. */
     @Volatile var vuelta = 0
     /** Canciones a las que no se les pudo leer el final: esas no se cortan. */

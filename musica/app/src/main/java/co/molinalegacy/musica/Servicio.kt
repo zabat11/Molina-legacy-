@@ -157,23 +157,25 @@ fun avisos(c: Context) = DefaultMediaNotificationProvider(c).apply { setSmallIco
 class Tecnico(
     private val ctx: Context, private val player: ExoPlayer, private val barajador: Barajador, private val memoria: Memoria,
     private val medir: (Uri, Long) -> Float? = { u, d -> medir(ctx, u, d) }, private val leerCola: (Uri, Long, Int) -> Cola? = { u, c, s -> leerCola(ctx, u, c, s) },
+    private val leerAdelanto: (MediaItem, MediaItem, Int) -> Adelanto? = Casamentero(ctx)::adelanto,
 ) : Player.Listener {
     private val principal = Handler(Looper.getMainLooper())
     private val taller = Executors.newSingleThreadExecutor { r -> Thread(r, "taller").apply { priority = Thread.MIN_PRIORITY } }
     private val volumenes = ConcurrentHashMap<String, Float>()
     private val imposibles = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var turno = 0
+    @Volatile private var pareja = ""
 
     init {
         taller.execute { volumenes.putAll(memoria.volumenes()); principal.post(::empujar) }
-        Mesa.cola = null
-        Mesa.alCambiar = { antes -> if (antes.cruce != Mesa.sonido.cruce) cambiarCruce(); empujar(); if (antes.cruce != Mesa.sonido.cruce || antes.parejo != Mesa.sonido.parejo) alistar() }
+        Mesa.cola = null; Mesa.adelanto = null
+        Mesa.alCambiar = { antes -> if (antes.cruce != Mesa.sonido.cruce) cambiarCruce(); empujar(); if (antes.cruce != Mesa.sonido.cruce || antes.parejo != Mesa.sonido.parejo || antes.adelanto != Mesa.sonido.adelanto) alistar() }
     }
 
-    override fun onMediaItemTransition(item: MediaItem?, razon: Int) { Mesa.cola = null; empujar(); Mesa.vuelta++; alistar() }
+    override fun onMediaItemTransition(item: MediaItem?, razon: Int) { Mesa.cola = null; if (!pareja.startsWith("${item?.mediaId}>")) { Mesa.adelanto = null; pareja = "" }; empujar(); Mesa.vuelta++; alistar() }
     override fun onTimelineChanged(t: Timeline, razon: Int) { if (razon == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) { empujar(); alistar() } }
-    override fun onShuffleModeEnabledChanged(si: Boolean) = empujar()
-    override fun onRepeatModeChanged(modo: Int) = empujar()
+    override fun onShuffleModeEnabledChanged(si: Boolean) { empujar(); alistar() }
+    override fun onRepeatModeChanged(modo: Int) { empujar(); alistar() }
 
     private fun siguiente() = (if (player.repeatMode == Player.REPEAT_MODE_ONE) player.currentMediaItemIndex else player.nextMediaItemIndex).takeIf { it in 0 until player.mediaItemCount }?.let(player::getMediaItemAt)
     private fun fuerza(i: MediaItem?) = if (i == null || i.voz || !Mesa.sonido.parejo) 1f else fuerzaPara(volumenes[i.clave])
@@ -200,6 +202,21 @@ class Tecnico(
                 principal.post(::empujar)
             }
         }
+        adelantar(actual)
+    }
+
+    /** Escoge el pedazo de la que sigue que se va a asomar. Si la siguiente cambia, se busca otra vez. */
+    private fun adelantar(actual: MediaItem) {
+        val sig = siguiente()
+        val seg = Mesa.sonido.adelanto
+        val par = if (sig == null || seg == 0 || actual.voz || sig.voz || sig.clave == actual.clave || minOf(actual.duracion, sig.duracion) < 90_000) "" else "${actual.mediaId}>${sig.mediaId}>$seg"
+        if (par == pareja) return
+        pareja = par; Mesa.adelanto = null
+        if (par.isNotEmpty()) taller.execute {
+            if (par != pareja) return@execute
+            val a = runCatching { leerAdelanto(actual, sig!!, seg) }.getOrNull()
+            principal.post { if (par == pareja) Mesa.adelanto = a }
+        }
     }
 
     /** La que suena no se toca, para no interrumpirla: el cambio se oye desde la siguiente. */
@@ -212,7 +229,7 @@ class Tecnico(
         }
     }
 
-    fun cerrar() { turno++; Mesa.alCambiar = null; Mesa.cola = null; Mesa.fuerza = 1f; Mesa.fuerzaSiguiente = 1f; taller.shutdown() }
+    fun cerrar() { turno++; pareja = ""; Mesa.alCambiar = null; Mesa.cola = null; Mesa.adelanto = null; Mesa.fuerza = 1f; Mesa.fuerzaSiguiente = 1f; taller.shutdown() }
 }
 
 /** Para mezclar, la canción se corta unos segundos antes: ese final suena encima de la siguiente. */
