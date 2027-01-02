@@ -1,0 +1,51 @@
+package co.molinalegacy.musica
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+class Principal : ComponentActivity() {
+    private val modelo: Modelo by viewModels()
+    private val permiso = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+    private var concedido by mutableStateOf(false)
+    private val pedir = registerForActivityResult(RequestPermission()) { si ->
+        revisar()
+        // Si Android ya no vuelve a preguntar, toca activarlo en los ajustes.
+        if (!si && !shouldShowRequestPermissionRationale(permiso)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    override fun onCreate(estado: Bundle?) {
+        super.onCreate(estado)
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        setContent {
+            Tema {
+                if (!concedido) PedirPermiso { pedir.launch(permiso) }
+                else Pantallas(modelo.coleccion, modelo.recuerdos, modelo, modelo::editar)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        revisar() // al volver puede haber canciones nuevas
+    }
+
+    private fun revisar() {
+        concedido = checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED
+        if (concedido) modelo.leer()
+    }
+}

@@ -17,3 +17,17 @@ Fichas talladas y texturas: dibujo propio. Fichas clásicas de Colin M.L. Burnet
 ### App para Android (`ajedrez/android/`)
 
 `construir.sh` arma el APK (Android 7 o superior, sin permisos ni internet). La firma no está en el repositorio: sin la misma firma, el teléfono no acepta una actualización sobre la app instalada.
+
+## Molina Music (`musica/`)
+
+Reproductor para Android (10 o superior) de la música que ya está en el teléfono. No tiene permiso de internet.
+
+- **Reproductor:** canciones, álbumes, artistas, carpetas, géneros, búsqueda, favoritas, listas y cola; sigue sonando con la pantalla apagada.
+- **Memoria:** anota qué se escucha de verdad, qué se salta y qué sonó antes. Es la base para las recomendaciones.
+- **Audios de ElevenLabs:** van aparte y no cuentan en la memoria.
+
+Archivos en `app/src/main/java/co/molinalegacy/musica/`: `Servicio.kt` (sonido), `Contador.kt` y `Memoria.kt` (lo que aprende), `Biblioteca.kt` (lee el teléfono), `Pantallas.kt` y `Reproductor.kt` (pantalla).
+
+Con JDK 21 y el SDK de Android 36, desde `musica/`: `gradle :app:testDebugUnitTest` prueba y `FIRMA=/ruta/molina-music.jks CLAVE=... gradle :app:assembleRelease` arma el APK. Para una versión nueva, sube `versionCode` y usa la misma firma.
+
+Fuentes Figtree y Gabarito, licencia OFL (incluida).
