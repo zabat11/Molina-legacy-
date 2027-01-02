@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Para los íconos temáticos: Android le pone el color. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-  <group android:scaleX="0.06471" android:scaleY="0.06471" android:translateX="13.365" android:translateY="12.718">
-    <path android:fillColor="#FFFFFF" android:pathData="M290,358 Q290,332 316,332 L328,332 Q368,332 397,360 L611,564 Q624,576 637,564 L851,360 Q880,332 920,332 L940,332 Q966,332 966,358 L966,680 Q966,692 958,683 L837,559 Q824,546 811,558 L620,739 Q614,744 608,738 L417,551 Q410,544 410,554 L410,882 Q410,904 388,904 L312,904 Q290,904 290,882 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M750,693 Q750,655 782,675 L949,778 Q985,800 949,822 L782,925 Q750,945 750,907 Z"/>
+  <group android:scaleX="0.06541" android:scaleY="0.06541" android:translateX="13.088" android:translateY="11.191">
+    <path android:fillColor="#FFFFFF" android:pathData="M282.0,409.5 A42.0,42.0 0 0 1 324.0,367.5 L389.0,367.5 A42.4,42.4 0 0 1 419.5,380.4 L622.2,590.1 A3.9,3.9 0 0 0 627.8,590.1 L830.5,380.4 A42.4,42.4 0 0 1 861.0,367.5 L924.0,367.5 A45.0,45.0 0 0 1 969.0,412.5 L969.0,687.0 A19.2,19.2 0 0 1 937.2,701.6 L801.5,584.6 A4.2,4.2 0 0 0 795.7,584.9 L628.3,760.5 A19.1,19.1 0 0 1 600.7,760.5 L421.3,572.4 A0.2,0.2 0 0 0 421.0,572.5 L421.0,881.0 A42.0,42.0 0 0 1 379.0,923.0 L327.0,923.0 A45.0,45.0 0 0 1 282.0,878.0 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M730.0,697.0 A35.7,35.7 0 0 1 784.8,666.9 L953.5,774.2 A30.5,30.5 0 0 1 953.4,825.7 L778.2,936.5 A31.4,31.4 0 0 1 730.0,910.0 Z"/>
   </group>
 </vector>
