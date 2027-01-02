@@ -11,8 +11,8 @@ android {
         applicationId = "co.molinalegacy.musica"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.4.0"
+        versionCode = 13
+        versionName = "2.4.1"
     }
     // La firma no está en el repositorio: FIRMA=/ruta/firma.jks CLAVE=... gradle assembleRelease
     val firma = System.getenv("FIRMA")

@@ -292,4 +292,19 @@ class PantallasTest {
         regla.setContent { Tema { if (con) Pantallas(Coleccion(emptyList()), Recuerdos(), mando, editar) else PedirPermiso { con = true } } }
         foto("9-permiso"); tocar("Dar permiso"); tocar("Canciones"); foto("10-vacio")
     }
+
+    /** Escoge "Agregadas hace poco", cierra la app, la vuelve a abrir, y sigue igual. */
+    @Test fun elOrdenSeQueda() {
+        var vez by mutableStateOf(0)
+        val raras = musica.mapIndexed { i, c -> c.copy(agregada = (i * 7 % musica.size).toLong()) }
+        regla.setContent { Tema(gusto) { androidx.compose.runtime.key(vez) { ListaCanciones("Biblioteca", raras, mando, {}, { _, _ -> }, ordenable = true) } } }
+        fun de(c: Cancion) = regla.onAllNodesWithText(c.titulo).onFirst().fetchSemanticsNode().positionInRoot.y
+        val nuevas = raras.sortedByDescending { it.agregada }.take(3)
+        boton("Ordenar"); tocar("Agregadas hace poco")
+        assertTrue(de(nuevas[0]) < de(nuevas[1]) && de(nuevas[1]) < de(nuevas[2]))
+        vez++; regla.waitForIdle()
+        assertTrue(de(nuevas[0]) < de(nuevas[1]) && de(nuevas[1]) < de(nuevas[2])); foto("26-orden-guardado")
+        boton("Ordenar"); tocar("Por título"); vez++; regla.waitForIdle()
+        assertEquals(Orden.TITULO, ordenGuardado(androidx.test.core.app.ApplicationProvider.getApplicationContext())); assertTrue(de(raras[0]) < de(raras[1]))
+    }
 }

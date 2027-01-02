@@ -14,6 +14,10 @@ private const val OCULTAS = "ocultas"
 fun carpetasOcultas(ctx: Context): Set<String> = ctx.getSharedPreferences(OCULTAS, Context.MODE_PRIVATE).getStringSet(OCULTAS, null).orEmpty().toSet()
 fun ocultarCarpetas(ctx: Context, c: Set<String>) = ctx.getSharedPreferences(OCULTAS, Context.MODE_PRIVATE).edit().putStringSet(OCULTAS, c).apply()
 
+/** El orden que escogió para su biblioteca: se queda así aunque cierre la app. */
+fun ordenGuardado(ctx: Context): Orden = ctx.getSharedPreferences("biblioteca", Context.MODE_PRIVATE).getString("orden", null).let { n -> Orden.entries.firstOrNull { it.name == n } ?: Orden.TITULO }
+fun guardarOrden(ctx: Context, o: Orden) = ctx.getSharedPreferences("biblioteca", Context.MODE_PRIVATE).edit().putString("orden", o.name).apply()
+
 /** Lee la música que ya está en el teléfono. Omite tonos y audios de menos de 30 segundos. */
 fun leerBiblioteca(ctx: Context): List<Cancion> {
     val columnas = arrayOf(Media._ID, Media.TITLE, Media.ARTIST, Media.ALBUM, Media.DURATION, Media.DATE_ADDED, Media.TRACK, Media.DISPLAY_NAME, Media.RELATIVE_PATH, Media.SIZE, Media.MIME_TYPE) +

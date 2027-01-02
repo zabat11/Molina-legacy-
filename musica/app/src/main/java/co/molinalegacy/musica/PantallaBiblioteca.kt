@@ -106,7 +106,8 @@ internal fun ListaCanciones(
     ordenable: Boolean = false, buscar: (() -> Unit)? = null, mezcla: Boolean = true, vacio: String = "No hay canciones aquí.",
     detalle: (Cancion) -> String = { it.artista }, varias: Varias? = null, encima: @Composable () -> Unit = {}, menu: (@Composable (() -> Unit) -> Unit)? = null,
 ) {
-    var orden by rememberSaveable { mutableStateOf(Orden.TITULO) }
+    val ctx = LocalContext.current
+    var orden by remember { mutableStateOf(ordenGuardado(ctx)) }
     var abierto by remember { mutableStateOf(false) }
     val lista = remember(canciones, orden) {
         if (!ordenable) canciones else when (orden) {
@@ -132,7 +133,7 @@ internal fun ListaCanciones(
             if (ordenable || menu != null) Box {
                 Boton(if (ordenable) Dibujos.Orden else Dibujos.Menu, if (ordenable) "Ordenar" else "Opciones de la lista") { abierto = true }
                 Menu(abierto, { abierto = false }) {
-                    if (ordenable) Orden.entries.forEach { o -> EnMenu(o.nombre, si = o == orden) { orden = o; abierto = false } }
+                    if (ordenable) Orden.entries.forEach { o -> EnMenu(o.nombre, si = o == orden) { orden = o; guardarOrden(ctx, o); abierto = false } }
                     menu?.invoke { abierto = false }
                 }
             }
