@@ -48,6 +48,11 @@ fun PantallaSonido(s: Sonido, poner: (Sonido) -> Unit, volver: () -> Unit) = Col
             if (s.adelanto > 0) Deslizador("Cuánto dura", s.adelanto.toFloat(), "${s.adelanto} s", ADELANTOS.first.toFloat()..ADELANTOS.last.toFloat(), ADELANTOS.last - ADELANTOS.first - 1) { v -> poner(s.copy(adelanto = v.roundToInt())) }
             Nota("Si las dos pegan en ritmo y en tono, suenan juntas y a compás. Si no, la que suena baja el volumen mientras la otra se asoma.")
         }
+        Tarjeta {
+            Interruptor("Voz de Molina Legacy", s.locucion > 0, "De vez en cuando, a mitad de una canción, una frase para usted") { poner(s.copy(locucion = if (it) 2 else 0)) }
+            if (s.locucion > 0) Opciones(listOf("Poquito", "Normal", "Seguido"), s.locucion - 1) { poner(s.copy(locucion = it + 1)) }
+            Nota(if (s.locucion > 0) "Habla más o menos cada ${CADA[s.locucion]} canciones y no repite frase hasta que pasen todas." else "Frases de éxito, abundancia, crecimiento, alma, cuerpo y espíritu.")
+        }
         Tarjeta { Interruptor("Volumen parejo", s.parejo, "Para que una canción no suene duro y la otra pasito. Las muy duras bajan un poco.") { poner(s.copy(parejo = it)) } }
     }
 }

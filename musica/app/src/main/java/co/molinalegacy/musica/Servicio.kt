@@ -158,6 +158,7 @@ class Tecnico(
     private val ctx: Context, private val player: ExoPlayer, private val barajador: Barajador, private val memoria: Memoria,
     private val medir: (Uri, Long) -> Float? = { u, d -> medir(ctx, u, d) }, private val leerCola: (Uri, Long, Int) -> Cola? = { u, c, s -> leerCola(ctx, u, c, s) },
     private val leerAdelanto: (MediaItem, MediaItem, Int) -> Adelanto? = Casamentero(ctx)::adelanto,
+    private val leerFrase: (MediaItem, Int) -> Adelanto? = Casamentero(ctx)::frase,
 ) : Player.Listener {
     private val principal = Handler(Looper.getMainLooper())
     private val taller = Executors.newSingleThreadExecutor { r -> Thread(r, "taller").apply { priority = Thread.MIN_PRIORITY } }
@@ -165,14 +166,20 @@ class Tecnico(
     private val imposibles = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var turno = 0
     @Volatile private var pareja = ""
+    private val locutora = Locutora(ctx)
 
     init {
         taller.execute { volumenes.putAll(memoria.volumenes()); principal.post(::empujar) }
-        Mesa.cola = null; Mesa.adelanto = null
-        Mesa.alCambiar = { antes -> if (antes.cruce != Mesa.sonido.cruce) cambiarCruce(); empujar(); if (antes.cruce != Mesa.sonido.cruce || antes.parejo != Mesa.sonido.parejo || antes.adelanto != Mesa.sonido.adelanto) alistar() }
+        Mesa.cola = null; Mesa.adelanto = null; Mesa.asomado = null
+        Mesa.alCambiar = { antes -> if (antes.cruce != Mesa.sonido.cruce) cambiarCruce(); empujar(); if (antes.cruce != Mesa.sonido.cruce || antes.parejo != Mesa.sonido.parejo || antes.adelanto != Mesa.sonido.adelanto || antes.locucion != Mesa.sonido.locucion) alistar() }
     }
 
-    override fun onMediaItemTransition(item: MediaItem?, razon: Int) { Mesa.cola = null; if (!pareja.startsWith("${item?.mediaId}>")) { Mesa.adelanto = null; pareja = "" }; empujar(); Mesa.vuelta++; alistar() }
+    override fun onMediaItemTransition(item: MediaItem?, razon: Int) {
+        if (Mesa.asomado?.voz == true) locutora.hablo()
+        Mesa.asomado = null
+        if (razon == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || razon == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) locutora.paso()
+        Mesa.cola = null; if (!pareja.startsWith("${item?.mediaId}>")) { Mesa.adelanto = null; pareja = "" }; empujar(); Mesa.vuelta++; alistar()
+    }
     override fun onTimelineChanged(t: Timeline, razon: Int) { if (razon == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) { empujar(); alistar() } }
     override fun onShuffleModeEnabledChanged(si: Boolean) { empujar(); alistar() }
     override fun onRepeatModeChanged(modo: Int) { empujar(); alistar() }
@@ -209,12 +216,14 @@ class Tecnico(
     private fun adelantar(actual: MediaItem) {
         val sig = siguiente()
         val seg = Mesa.sonido.adelanto
-        val par = if (sig == null || seg == 0 || actual.voz || sig.voz || sig.clave == actual.clave || minOf(actual.duracion, sig.duracion) < 90_000) "" else "${actual.mediaId}>${sig.mediaId}>$seg"
+        // En la canción que le toca a la voz no hay adelanto: se enredarían.
+        val frase = if (actual.voz || actual.duracion < 90_000) null else locutora.frase(Mesa.sonido.locucion)
+        val par = if (frase != null) "${actual.mediaId}>voz>$frase" else if (sig == null || seg == 0 || actual.voz || sig.voz || sig.clave == actual.clave || minOf(actual.duracion, sig.duracion) < 90_000) "" else "${actual.mediaId}>${sig.mediaId}>$seg"
         if (par == pareja) return
         pareja = par; Mesa.adelanto = null
         if (par.isNotEmpty()) taller.execute {
             if (par != pareja) return@execute
-            val a = runCatching { leerAdelanto(actual, sig!!, seg) }.getOrNull()
+            val a = runCatching { if (frase != null) leerFrase(actual, frase) else leerAdelanto(actual, sig!!, seg) }.getOrNull()
             principal.post { if (par == pareja) Mesa.adelanto = a }
         }
     }
@@ -229,7 +238,7 @@ class Tecnico(
         }
     }
 
-    fun cerrar() { turno++; pareja = ""; Mesa.alCambiar = null; Mesa.cola = null; Mesa.adelanto = null; Mesa.fuerza = 1f; Mesa.fuerzaSiguiente = 1f; taller.shutdown() }
+    fun cerrar() { if (Mesa.asomado?.voz == true) locutora.hablo(); turno++; pareja = ""; Mesa.alCambiar = null; Mesa.cola = null; Mesa.adelanto = null; Mesa.asomado = null; Mesa.fuerza = 1f; Mesa.fuerzaSiguiente = 1f; taller.shutdown() }
 }
 
 /** Para mezclar, la canción se corta unos segundos antes: ese final suena encima de la siguiente. */

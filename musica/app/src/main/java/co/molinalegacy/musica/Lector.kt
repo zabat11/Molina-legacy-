@@ -12,14 +12,16 @@ import kotlin.math.sqrt
 class Pcm(val datos: ShortArray, val hz: Int, val canales: Int) { val cuadros get() = datos.size / canales }
 
 /** Abre una canción para mirarle pedazos, sin reproducirla. */
-class Lector(ctx: Context, uri: Uri) : AutoCloseable {
+class Lector(abrir: (MediaExtractor) -> Unit) : AutoCloseable {
+    constructor(ctx: Context, uri: Uri) : this({ it.setDataSource(ctx, uri, null) })
+
     private val ex = MediaExtractor()
     private val codec: MediaCodec
     private var usado = false
 
     init {
         try {
-            ex.setDataSource(ctx, uri, null)
+            abrir(ex)
             val n = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("audio/") }
             ex.selectTrack(n)
             val f = ex.getTrackFormat(n)

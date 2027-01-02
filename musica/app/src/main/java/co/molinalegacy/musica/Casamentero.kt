@@ -208,10 +208,28 @@ private fun sinBajos(p: Pcm): Pcm {
     return Pcm(ShortArray(p.datos.size) { f.pasar(p.datos[it].toDouble(), it % p.canales).roundToInt().coerceIn(-32768, 32767).toShort() }, p.hz, p.canales)
 }
 
+/** La voz suena igual de duro que la canción en ese punto; como la canción se agacha, se entiende. */
+fun armarFrase(voz: Pcm, debajo: Pcm, donde: Double): Adelanto {
+    fun fuerza(p: Pcm): Double { var s = 0.0; for (v in p.datos) s += v.toDouble() * v; return sqrt(s / p.datos.size.coerceAtLeast(1)) }
+    return Adelanto(voz, (donde * 1_000_000).toLong(), false, (fuerza(debajo) / fuerza(voz).coerceAtLeast(1.0)).coerceIn(.5, 2.2).toFloat(), true)
+}
+
 class Casamentero(private val ctx: Context) {
     private val curvas = LruCache<String, FloatArray>(60)
 
     private fun curva(i: MediaItem, l: Lector) = curvas[i.clave] ?: l.fuerzas().also { curvas.put(i.clave, it) }
+
+    /** La frase número [n], puesta cerca de la mitad, donde la canción esté más tranquila. */
+    fun frase(suena: MediaItem, n: Int): Adelanto? {
+        val voz = ctx.assets.openFd(archivoDeFrase(n)).use { a -> Lector { it.setDataSource(a.fileDescriptor, a.startOffset, a.length) }.use { it.tramo(0, 15_000_000) } } ?: return null
+        val largo = voz.cuadros / voz.hz + 2
+        return Lector(ctx, suena.localConfiguration!!.uri).use { l ->
+            val f = curva(suena, l)
+            if (f.size < 120) return null
+            val d = mejorMomento(f, largo)
+            l.tramo((d * 1_000_000).toLong(), ((d + largo) * 1_000_000).toLong())?.let { armarFrase(voz, it, d) }
+        }
+    }
 
     fun adelanto(suena: MediaItem, sigue: MediaItem, largo: Int): Adelanto? {
         fun pedazo(i: MediaItem, donde: (FloatArray) -> Double): Pair<Pcm, Double>? = Lector(ctx, i.localConfiguration!!.uri).use { l ->

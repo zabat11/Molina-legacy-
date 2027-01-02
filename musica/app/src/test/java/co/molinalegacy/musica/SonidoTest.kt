@@ -65,7 +65,7 @@ class SonidoTest {
 
     @Test fun `va y vuelve`() {
         val s = Sonido(true, List(10) { it - 4f }, .5f, 6, true)
-        assertEquals(s, Sonido.deTexto(s.aTexto())); assertEquals(Sonido(cruce = 6), Sonido.deTexto("x")); assertEquals(0, Sonido.deTexto(Sonido().aTexto()).cruce)
+        assertEquals(s, Sonido.deTexto(s.aTexto())); assertEquals(Sonido(cruce = 6, locucion = 2), Sonido.deTexto("x")); assertEquals(0, Sonido.deTexto(Sonido().aTexto()).locucion); assertEquals(0, Sonido.deTexto(Sonido().aTexto()).cruce)
         assertEquals(6, Sonido.deTexto("""{"cruce":0}""").cruce); assertEquals(4, Sonido.deTexto("""{"cruce":4}""").cruce); assertEquals(12, Sonido.deTexto(Sonido(adelanto = 12).aTexto()).adelanto); assertEquals(12f, Sonido.deTexto("""{"bandas":[99],"cruce":80}""").bandas[0])
     }
 
@@ -120,7 +120,7 @@ class SonidoTest {
         val t = Tecnico(app, player, Barajador(player, emptyMap()), Memoria(app, null), { u, _ -> volumen[archivos.indexOfFirst { it.path == u.path }] }, { u, corte, seg ->
             val k = archivos.indexOfFirst { it.path == u.path }; val d = canciones[k]; val h = hz[k]; val a = (corte - 20_000).toInt() * h / 1000
             armarCola(Pcm(d.copyOfRange(a, minOf(d.size, a + (20 + seg) * h)), h, 1), corte * 1000 - 20_000_000, corte * 1000, seg - 1).let { Cola(it.pcm, it.corte + corrido, it.cortaUs, it.fin) }
-        }, { x, _, _ -> adelanto.takeIf { x.mediaId == "1" } })
+        }, { x, _, _ -> adelanto.takeIf { x.mediaId == "1" } }, { x, _ -> adelanto.takeIf { x.mediaId == "1" } })
         player.addListener(t)
         player.setMediaItems(canciones.mapIndexed { i, d -> cancion(i + 1L, "C$i", dur = d.size * 1000L / hz[i]).copy(uri = Uri.fromFile(archivos[i])).aItem().conCruce() })
         player.prepare(); conPlayer(player)
@@ -243,5 +243,50 @@ class SonidoTest {
         player.seekToPreviousMediaItem(); quieto(); assertEquals(n + 1, pedidos.size)
         Mesa.poner(app, Sonido()); quieto(); assertNull(Mesa.adelanto)
         t.cerrar(); player.release()
+    }
+
+    /** La música se agacha, queda un aire, habla la voz, y la canción vuelve idéntica. */
+    @Test fun `la voz entra con aire y se entiende`() {
+        app.getSharedPreferences("locucion", 0).edit().clear().commit(); Mesa.asomado = null; Mesa.poner(app, Sonido(locucion = 2))
+        val a = ruido(1, 95); val p = ruido(3, 4); val v = Adelanto(Pcm(p, HZ, 1), 20_000_000, false, 1f, true)
+        val s = tocar(listOf(a), adelanto = v); val aire = (HZ * .7f).toInt(); val fin = 20 * HZ + p.size + 2 * aire
+        assertEquals(a.size, s.size); assertNull("ya habló: no repite al volver a abrir", Locutora(app).frase(2)); assertNull(Mesa.asomado)
+        for (i in s.indices) if (i < 20 * HZ || i >= fin) assertEquals("$i", a[i].toInt(), s[i].toInt())
+        for (k in p.indices) assertEquals("$k", a[20 * HZ + aire + k] * .3 + p[k], s[20 * HZ + aire + k].toDouble(), 2.0)
+        for (i in 1 until aire) assertTrue(abs(s[20 * HZ + i].toInt()) <= abs(a[20 * HZ + i].toInt()) + 1)
+    }
+
+    @Test fun `la voz habla cada tantas y no repite`() {
+        app.getSharedPreferences("locucion", 0).edit().clear().commit()
+        for ((nivel, cada) in listOf(1 to 8, 2 to 4, 3 to 2)) {
+            var l = Locutora(app); val hablo = ArrayList<Int>(); val dijo = ArrayList<Int>()
+            repeat(cada * 130) { c -> if (c % 7 == 0) l = Locutora(app); assertNull(l.frase(0)); l.frase(nivel)?.let { dijo += it; hablo += c; l.hablo() }; l.paso() }
+            assertTrue(hablo.zipWithNext().all { (x, y) -> y - x == cada })
+            val resto = if (nivel == 1) dijo else dijo.drop(FRASES) // las tandas se comparten entre niveles
+            if (nivel == 1) { assertEquals((1..FRASES).toSet(), resto.take(FRASES).toSet()); assertEquals(1, resto[0]) }
+        }
+        val o = ordenDeFrases(); assertEquals((1..FRASES).toList(), o.sorted()); assertEquals(DE_LA_MARCA, o.chunked(FRASES / DE_LA_MARCA).count { t -> t.count { it <= DE_LA_MARCA } == 1 })
+    }
+
+    @Test fun `en la cancion de la voz no hay adelanto`() {
+        app.getSharedPreferences("locucion", 0).edit().clear().commit(); Mesa.asomado = null
+        Mesa.poner(app, Sonido(adelanto = 10, locucion = 2))
+        val player = ExoPlayer.Builder(app).build(); val b = Barajador(player, emptyMap()); val pedidos = java.util.Collections.synchronizedList(ArrayList<String>())
+        val t = Tecnico(app, player, b, Memoria(app, null), { _, _ -> null }, { _, _, _ -> null }, leerAdelanto = { x, y, _ -> pedidos += "${x.mediaId}>${y.mediaId}"; Adelanto(Pcm(ShortArray(9), HZ, 1), 1, false, 1f) },
+            leerFrase = { x, n -> pedidos += "${x.mediaId} voz $n"; Adelanto(Pcm(ShortArray(9), HZ, 1), 1, false, 1f, true) })
+        player.addListener(t)
+        fun quieto() { Thread.sleep(80); shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(40); shadowOf(Looper.getMainLooper()).idle() }
+        player.setMediaItems((1L..4L).map { cancion(it, "C$it", dur = 200_000).aItem() }); quieto()
+        assertEquals(listOf("1 voz 1"), pedidos.toList()); assertTrue(Mesa.adelanto!!.voz)
+        player.seekToNextMediaItem(); quieto(); assertEquals("si no alcanzó a hablar, pasa a la otra", "2 voz 1", pedidos.last())
+        Mesa.asomado = Mesa.adelanto
+        player.seekToNextMediaItem(); quieto(); assertEquals("3>4", pedidos.last()); assertFalse(Mesa.adelanto!!.voz); assertNull(Mesa.asomado)
+        t.cerrar(); player.release()
+    }
+
+    @Test fun `la frase se pone al nivel de la cancion`() {
+        fun pcm(v: Int) = Pcm(ShortArray(HZ) { (if (it % 2 == 0) v else -v).toShort() }, HZ, 1)
+        val f = armarFrase(pcm(4000), pcm(6000), 61.5); assertEquals(1.5f, f.fuerza, .01f); assertEquals(61_500_000L, f.enUs); assertTrue(f.voz)
+        assertEquals(2.2f, armarFrase(pcm(1000), pcm(9000), 1.0).fuerza); assertEquals(.5f, armarFrase(pcm(9000), pcm(0), 1.0).fuerza)
     }
 }

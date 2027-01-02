@@ -186,23 +186,26 @@ class Salida(sink: AudioSink) : ForwardingAudioSink(sink) {
             if (adelanto == null) return
             val faltan = (adelanto.enUs - desde) * hz / 1_000_000
             if (faltan !in 0 until cuadros) return
-            i = faltan.toInt(); asomo = Asomo(adelanto, adelanto.juntas && !salto)
+            i = faltan.toInt(); asomo = Asomo(adelanto, adelanto.juntas && !salto); Mesa.asomado = adelanto
         }
         val a = asomo ?: return
         val p = a.que.pcm
-        val largo = p.cuadros.toLong() * hz / p.hz
-        val rampa = hz * 1f
+        val voz = a.que.voz
+        val rampa = hz * if (voz) .7f else 1f
+        // A la voz se le deja aire antes y después, mientras la música baja y sube.
+        val aire = if (voz) rampa.toLong() else 0L
+        val largo = p.cuadros.toLong() * hz / p.hz + 2 * aire
         fun suave(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
         while (i < cuadros) {
             if (a.van >= largo || a.seVa <= 0f) { asomo = null; return }
             if (adelanto !== a.que) a.seVa -= 2f / hz // ya no es la que sigue: se retira sin brusquedad
             val entra = suave(a.van / rampa); val sale = suave((largo - a.van) / rampa)
             // La otra entra apenas la que suena ya se agachó.
-            val otra = (if (a.juntas) entra else suave((a.van - rampa * .35f) / rampa)) * sale * a.seVa
+            val otra = if (voz) a.seVa else (if (a.juntas) entra else suave((a.van - rampa * .35f) / rampa)) * sale * a.seVa
             val esta = entra * sale * a.seVa
-            val baja = 1 - esta * if (a.juntas) .25f else .82f
+            val baja = 1 - esta * if (a.juntas) .25f else if (voz) .7f else .82f
             val sube = otra * a.que.fuerza * if (a.juntas) .8f else 1f
-            val donde = a.van.toDouble() * p.hz / hz
+            val donde = (a.van - aire).toDouble() * p.hz / hz
             for (c in 0 until canales) x[i * canales + c] = x[i * canales + c] * baja + muestra(p, donde, c) * sube
             a.van++; i++
         }

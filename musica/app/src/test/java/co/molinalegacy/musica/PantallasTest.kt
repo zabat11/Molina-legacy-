@@ -221,6 +221,7 @@ class PantallasTest {
         regla.onNodeWithText("Volumen parejo").performScrollTo().performClick(); assertTrue(sonido.parejo)
         regla.onNodeWithContentDescription("Paso suave").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(5f) }; assertEquals(5, sonido.cruce); regla.onNodeWithText("Adelanto de la siguiente").performScrollTo().performClick(); assertEquals(12, sonido.adelanto)
         regla.onNodeWithContentDescription("Cuánto dura").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(15f) }; assertEquals(15, sonido.adelanto); regla.onNodeWithText("Volumen parejo").performScrollTo(); regla.waitForIdle(); foto("23-sonido-abajo")
+        regla.onNodeWithText("Voz de Molina Legacy").performScrollTo().performClick(); assertEquals(2, sonido.locucion); tocar("Seguido"); assertEquals(3, sonido.locucion); foto("24-sonido-voz"); tocar("Voz de Molina Legacy"); assertEquals(0, sonido.locucion)
     }
 
     @Test fun ordenarLaMusica() {
