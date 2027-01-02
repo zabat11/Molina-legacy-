@@ -101,7 +101,7 @@ fun Pantallas(
             mando.sonando.cancion?.let { MiniReproductor(it, mando, { grande = true }) { verCola = true } } ?: Spacer(Modifier.navigationBarsPadding())
         }
         AnimatedVisibility(grande && mando.sonando.cancion != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            mando.sonando.cancion?.let { c -> ReproductorGrande(c, c.clave in favoritas, mando, { grande = false }, { verCola = true }, { corazon(c) }, { opciones = c to null }) { dormir = true } }
+            mando.sonando.cancion?.let { c -> ReproductorGrande(c, c.clave in favoritas, mando, { grande = false }, { verCola = true }, { corazon(c) }, { opciones = c to null }, ajustes.aplicar) { dormir = true } }
         }
     }
     if (dormir) HojaDormir(mando, avisar) { dormir = false }

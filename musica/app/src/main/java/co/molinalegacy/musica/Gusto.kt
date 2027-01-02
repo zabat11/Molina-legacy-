@@ -14,7 +14,7 @@ enum class Pieza(val grupo: Grupo, val nombre: String) {
     CARPETAS(Grupo.CUADROS, "Carpetas"), GENEROS(Grupo.CUADROS, "Géneros"), MEMORIA(Grupo.CUADROS, "Mi memoria"),
     FAVORITAS(Grupo.LISTAS, "Favoritas"), HACE_RATO(Grupo.LISTAS, "Hace rato no la oye"), NUEVAS(Grupo.LISTAS, "Añadidas recientemente"),
     RECIENTES(Grupo.LISTAS, "Reproducidas recientemente"), MAS(Grupo.LISTAS, "Más reproducidas"),
-    CORAZON(Grupo.BOTONES, "Favorita"), SALTOS(Grupo.BOTONES, "Atrás y adelante 10 segundos"), DORMIR(Grupo.BOTONES, "Temporizador"),
+    CORAZON(Grupo.BOTONES, "Favorita"), EFECTOS(Grupo.BOTONES, "Efectos de la rueda"), SALTOS(Grupo.BOTONES, "Atrás y adelante 10 segundos"), DORMIR(Grupo.BOTONES, "Temporizador"),
     ALEATORIO(Grupo.BOTONES, "Aleatorio"), REPETIR(Grupo.BOTONES, "Repetir"),
 }
 
@@ -36,6 +36,7 @@ data class Gusto(
     val tamano: Float = 1f,
     val redonda: Boolean = true,
     val gira: Boolean = false,
+    val efecto: Efecto = Efecto.CRISTALES,
     val orden: List<Pieza> = Pieza.entries,
     val ocultas: Set<Pieza> = setOf(Pieza.SALTOS),
 ) {
@@ -53,7 +54,7 @@ data class Gusto(
 
     fun aTexto(): String = JSONObject()
         .put("fondo", fondo.name).put("foto", foto).put("desenfoque", desenfoque.toDouble()).put("oscuro", oscuro.toDouble()).put("color", color)
-        .put("tamano", tamano.toDouble()).put("redonda", redonda).put("gira", gira)
+        .put("tamano", tamano.toDouble()).put("redonda", redonda).put("gira", gira).put("efecto", efecto.name)
         .put("orden", JSONArray(orden.map { it.name })).put("ocultas", JSONArray(ocultas.map { it.name })).toString()
 
     companion object {
@@ -68,6 +69,7 @@ data class Gusto(
                 Fondo.entries.firstOrNull { it.name == o.optString("fondo") } ?: g.fondo,
                 o.optString("foto").substringAfterLast('/'), parte("desenfoque", g.desenfoque), parte("oscuro", g.oscuro), o.optInt("color", g.color) or (0xFF shl 24),
                 o.optDouble("tamano", 1.0).toFloat().coerceIn(.8f, 1.4f), o.optBoolean("redonda", g.redonda), o.optBoolean("gira", g.gira),
+                Efecto.entries.firstOrNull { it.name == o.optString("efecto") } ?: g.efecto,
                 orden + (Pieza.entries - orden.toSet()), piezas("ocultas")?.toSet() ?: g.ocultas,
             )
         }

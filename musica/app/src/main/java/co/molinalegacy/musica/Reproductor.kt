@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -162,6 +164,14 @@ fun FondoReproductor(c: Cancion?) {
     }
 }
 
+/** Sale de la carátula, como el fondo; si es gris o no hay, el color de la app. */
+@Composable
+fun colorEfecto(c: Cancion?): Color {
+    val b = c?.let { caratula(it, 160) }
+    val propio = AcentoClaro
+    return remember(b, propio) { runCatching { colorVivo(b) }.getOrNull()?.let { Color(legible(it, 4.5)) } ?: propio }
+}
+
 /** Vuelta lenta, como un disco. Se queda donde va al pausar y arranca derecha con cada canción. */
 @Composable
 private fun giro(gira: Boolean, id: Long): FloatState {
@@ -175,11 +185,15 @@ private fun giro(gira: Boolean, id: Long): FloatState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () -> Unit, cola: () -> Unit, corazon: () -> Unit, opciones: () -> Unit, dormir: () -> Unit) {
+fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () -> Unit, cola: () -> Unit, corazon: () -> Unit, opciones: () -> Unit, aplicar: (Gusto) -> Unit, dormir: () -> Unit) {
     val p = posicion(mando)
     val s = mando.sonando
     val g = LocalGusto.current
     val aro = AcentoClaro
+    var escoger by rememberSaveable { mutableStateOf(false) }
+    val conEfecto = g.redonda && g.efecto != Efecto.NINGUNO
+    val (onda, tic) = ondaViva(s.suena, conEfecto)
+    val colorRueda = colorEfecto(c)
     var arrastre by remember(c.id) { mutableStateOf<Float?>(null) }
     val avance = if (c.duracion > 0) (p.toFloat() / c.duracion).coerceIn(0f, 1f) else 0f
     Box(
@@ -199,16 +213,27 @@ fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () ->
                 Boton(Icons.AutoMirrored.Filled.QueueMusic, "Ver la cola", cola)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                val lado = minOf(maxWidth * .84f, maxHeight * .92f)
-                if (g.redonda) Canvas(Modifier.size(lado)) {
+                val lado = if (conEfecto) minOf(maxWidth, maxHeight) else minOf(maxWidth * .84f, maxHeight * .92f)
+                if (conEfecto) Canvas(Modifier.size(lado)) { tic.longValue; dibujar(g.efecto, onda, colorRueda) }
+                else if (g.redonda) Canvas(Modifier.size(lado)) {
                     drawCircle(Color(0x33FFFFFF), style = Stroke(3.dp.toPx()))
                     drawArc(aro, -90f, 360f * (arrastre ?: avance), false, style = Stroke(3.dp.toPx()))
                 }
                 val giro = giro(g.redonda && g.gira && s.suena, c.id)
-                Portada(c, Modifier.size(if (g.redonda) lado - 22.dp else lado).graphicsLayer { rotationZ = if (g.redonda) giro.floatValue else 0f }, redonda = g.redonda, lado = 720)
+                Portada(
+                    c,
+                    Modifier.size(if (conEfecto) lado * PARTE_CARATULA else if (g.redonda) lado - 22.dp else lado).graphicsLayer {
+                        rotationZ = if (g.redonda) giro.floatValue else 0f
+                        if (conEfecto && g.efecto == Efecto.LATIDO) { tic.longValue; scaleX = 1 + .03f * onda.golpe; scaleY = scaleX }
+                    },
+                    redonda = g.redonda, lado = 720,
+                )
             }
+            // Se prueban aquí mismo, con la canción que suena.
+            AnimatedVisibility(escoger) { Opciones(Efecto.entries.map { it.nombre }, if (g.redonda) g.efecto.ordinal else 0) { i -> Efecto.entries[i].let { aplicar(g.copy(efecto = it, redonda = g.redonda || it != Efecto.NINGUNO)) } } }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (!c.voz && Pieza.CORAZON in g) Boton(if (favorita) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (favorita) "Quitar de favoritas" else "Marcar favorita", if (favorita) AcentoClaro else Color.White, alTocar = corazon)
+                if (Pieza.EFECTOS in g) Boton(Icons.Filled.GraphicEq, "Efectos de la rueda", if (escoger) AcentoClaro else Color.White) { escoger = !escoger }
                 Spacer(Modifier.weight(1f))
                 if (Pieza.SALTOS in g) {
                     Boton(Icons.Filled.Replay10, "Atrás 10 segundos") { mando.ir((mando.posicion - 10_000).coerceAtLeast(0)) }

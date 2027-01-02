@@ -3,6 +3,7 @@ package co.molinalegacy.musica
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -112,7 +113,11 @@ fun AMiManera(a: Ajustes, muestra: Cancion?, avisar: (String) -> Unit, volver: (
             item { Opciones(tamanos.map { it.first }, tamanos.indexOfFirst { it.second == g.tamano }) { g = g.copy(tamano = tamanos[it].second) } }
             item { Seccion("Carátula del reproductor") }
             item { Opciones(listOf("Redonda", "Cuadrada"), if (g.redonda) 0 else 1) { g = g.copy(redonda = it == 0) } }
-            if (g.redonda) item { Interruptor("Que gire mientras suena", g.gira) { g = g.copy(gira = it) } }
+            if (g.redonda) {
+                item { Interruptor("Que gire mientras suena", g.gira) { g = g.copy(gira = it) } }
+                item { Seccion("Efecto con la música") }
+                item { Opciones(Efecto.entries.map { it.nombre }, g.efecto.ordinal) { g = g.copy(efecto = Efecto.entries[it]) } }
+            }
             Grupo.entries.forEach { grupo ->
                 item { Seccion(grupo.nombre) }
                 val piezas = g.de(grupo)
@@ -134,7 +139,7 @@ fun AMiManera(a: Ajustes, muestra: Cancion?, avisar: (String) -> Unit, volver: (
 private fun Seccion(t: String) = Text(t, Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp, end = 20.dp), Color.White, style = MaterialTheme.typography.titleMedium)
 
 @Composable
-private fun Opciones(nombres: List<String>, cual: Int, elegir: (Int) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
+fun Opciones(nombres: List<String>, cual: Int, elegir: (Int) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
     nombres.forEachIndexed { i, n ->
         FilterChip(i == cual, { elegir(i) }, { Text(n) }, colors = FilterChipDefaults.filterChipColors(labelColor = Color.White, selectedContainerColor = Acento, selectedLabelColor = SobreAcento))
     }
@@ -189,6 +194,8 @@ private fun FilaPieza(p: Pieza, visible: Boolean, mueve: Boolean, primera: Boole
     }
 }
 
+private val muestraDeOnda by lazy { Onda.deMuestra() }
+
 /** Cómo va quedando: el inicio a la izquierda y el reproductor a la derecha. */
 @Composable
 private fun Muestra(c: Cancion?) = Row(Modifier.fillMaxWidth().height(232.dp).padding(horizontal = 20.dp).clearAndSetSemantics { contentDescription = "Así va quedando" }, Arrangement.spacedBy(12.dp)) {
@@ -221,7 +228,12 @@ private fun Muestra(c: Cancion?) = Row(Modifier.fillMaxWidth().height(232.dp).pa
         Column(Modifier.fillMaxSize().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
             Text(c?.titulo ?: "Su canción", color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
             val forma = if (g.redonda) CircleShape else RoundedCornerShape(10.dp)
-            Box(Modifier.size(104.dp).clip(forma).border(2.dp, AcentoClaro, forma)) { if (c != null) Portada(c, Modifier.fillMaxSize(), redonda = g.redonda, lado = 320) }
+            val conEfecto = g.redonda && g.efecto != Efecto.NINGUNO
+            val color = colorEfecto(c)
+            Box(Modifier.size(124.dp), Alignment.Center) {
+                if (conEfecto) Canvas(Modifier.fillMaxSize()) { dibujar(g.efecto, muestraDeOnda, color) }
+                Box(Modifier.size(if (conEfecto) 124.dp * PARTE_CARATULA else 104.dp).clip(forma).then(if (conEfecto) Modifier else Modifier.border(2.dp, AcentoClaro, forma))) { if (c != null) Portada(c, Modifier.fillMaxSize(), redonda = g.redonda, lado = 320) }
+            }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Icon(Icons.Filled.Shuffle, null, Modifier.size(18.dp), if (Pieza.ALEATORIO in g) AcentoClaro else Color.Transparent)
                 Icon(Icons.Filled.SkipPrevious, null, Modifier.size(24.dp), Color.White)

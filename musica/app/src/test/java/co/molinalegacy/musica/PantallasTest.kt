@@ -1,5 +1,10 @@
 package co.molinalegacy.musica
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -149,6 +154,24 @@ class PantallasTest {
             val centro = p.getPixel(p.width / 2, (p.height * .415f).toInt())
             assertTrue(Integer.toHexString(centro), android.graphics.Color.red(centro) > 230 && android.graphics.Color.blue(centro) < 90)
         } finally { portadas.evictAll() }
+    }
+
+    @Test fun efectosDeLaRueda() {
+        mando.sonando = Sonando(musica[1], true)
+        abrir(); regla.onAllNodesWithText("Café amargo").onLast().performClick(); regla.waitForIdle()
+        boton("Efectos de la rueda"); tocar("Puntos"); assertEquals(Efecto.PUNTOS, gusto.efecto); foto("19-escoger")
+        tocar("Sin efecto"); assertEquals(Efecto.NINGUNO, gusto.efecto)
+        boton("Efectos de la rueda"); regla.onNodeWithText("Puntos").assertDoesNotExist()
+    }
+
+    @Test fun todosLosEfectos() {
+        val o = Onda.deMuestra(); val quieta = Onda()
+        regla.setContent { Tema { androidx.compose.foundation.layout.Column(Modifier.background(Color.Black)) {
+            (Efecto.entries.drop(1).chunked(2)).forEach { par -> androidx.compose.foundation.layout.Row { par.forEach { e ->
+                androidx.compose.foundation.Canvas(Modifier.size(200.dp)) { dibujar(e, quieta, Color.Red); drawRect(Color.Black); dibujar(e, o, Color(0xFFB58CFF)); drawCircle(Color(0xFF1B3A5C), size.minDimension / 2 * PARTE_CARATULA) }
+            } } }
+        } } }
+        foto("20-efectos")
     }
 
     @Test fun buscaLaCaratulaDondeEste() {
