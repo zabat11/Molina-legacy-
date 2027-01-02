@@ -133,6 +133,28 @@ class PantallasTest {
     @Test @Config(qualifiers = "w800dp-h1180dp-hdpi") fun tableta() = enTamano("t")
     @Test fun letraMuyGrande() { gusto = Gusto(tamano = 1.3f, ocultas = emptySet()); enTamano("g") }
 
+    /** El ícono en las formas que usan los teléfonos, el de un solo color y el de las notificaciones. */
+    @Test fun iconos() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val icono = app.getDrawable(R.mipmap.icono) as android.graphics.drawable.AdaptiveIconDrawable
+        val b = android.graphics.Bitmap.createBitmap(1500, 400, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(b).apply {
+            drawColor(0xFF4A6A7A.toInt())
+            val capas = listOf(icono.background, icono.foreground)
+            fun poner(x: Float, radio: Float, dibujos: List<android.graphics.drawable.Drawable>) {
+                save(); clipPath(android.graphics.Path().apply { addRoundRect(x, 40f, x + 320, 360f, radio, radio, android.graphics.Path.Direction.CW) }); translate(x - 80, -40f)
+                dibujos.forEach { it.setBounds(0, 0, 480, 480); it.draw(this) }; restore()
+            }
+            poner(20f, 160f, capas); poner(380f, 90f, capas)
+            poner(740f, 160f, listOf(android.graphics.drawable.ColorDrawable(0xFF2A2440.toInt()), icono.monochrome!!.mutate().apply { setTint(0xFFD9C8FF.toInt()) }))
+            val mini = app.getDrawable(R.drawable.logo_mini)!!
+            listOf(Triple(1100, 40, 240), Triple(1380, 40, 72), Triple(1380, 200, 36)).forEach { (x, y, l) -> mini.setBounds(x, y, x + l, y + l); mini.draw(this) }
+            // Que no salga vacío: la M y el triángulo pintan, el hueco entre los dos no.
+        }
+        assertEquals(0xFFFFFFFF.toInt(), b.getPixel(1100 + 30, 40 + 120)); assertNotEquals(0xFFFFFFFF.toInt(), b.getPixel(1100 + 110, 40 + 190)); assertEquals(0xFFFFFFFF.toInt(), b.getPixel(1100 + 185, 40 + 170))
+        java.io.File("build/pantallas/iconos.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** Una foto muy clara: lo más difícil para leer encima. */
     private fun fotoClara() = "fondo-1.jpg".also { n ->
         val b = android.graphics.Bitmap.createBitmap(300, 600, android.graphics.Bitmap.Config.ARGB_8888)

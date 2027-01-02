@@ -19,6 +19,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.MediaSessionService
@@ -73,6 +74,7 @@ class Servicio : MediaSessionService() {
                 if (e.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) guardarCola(p, e.contains(Player.EVENT_TIMELINE_CHANGED))
             }
         })
+        setMediaNotificationProvider(avisos(this))
         val abrir = PendingIntent.getActivity(this, 0, Intent(this, Principal::class.java), PendingIntent.FLAG_IMMUTABLE)
         sesion = MediaSession.Builder(this, player).setSessionActivity(abrir).setCallback(Respuestas()).build()
     }
@@ -145,6 +147,10 @@ class Servicio : MediaSessionService() {
         prefs.putInt("indice", p.currentMediaItemIndex).putLong("posicion", p.currentPosition).apply()
     }
 }
+
+/** La notificación con los controles, con la M de Molina Music arriba en la barra. */
+@OptIn(UnstableApi::class)
+fun avisos(c: Context) = DefaultMediaNotificationProvider(c).apply { setSmallIcon(R.drawable.logo_mini) }
 
 /** Tiene listo lo que el sonido necesita de cada canción: qué tan duro suena y el final para mezclar. */
 @OptIn(UnstableApi::class)

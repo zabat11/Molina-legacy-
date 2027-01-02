@@ -52,6 +52,19 @@ class ServicioTest {
         assertEquals(18, claves.map { it.clave }.distinct().size); assertTrue(claves.all { it.mezcla && it.localConfiguration != null })
     }
 
+    @Test fun `el aviso de la barra sale con la M de la app`() {
+        val sesion = control.get().onGetSession(androidx.media3.session.MediaSession.ControllerInfo.createTestOnlyControllerInfo("x", 1, 1, 1, 1, true, android.os.Bundle()))!!
+        sesion.player.setMediaItem(cancion(1, "Café amargo").aItem())
+        val toque = android.app.PendingIntent.getActivity(app, 0, Intent(), android.app.PendingIntent.FLAG_IMMUTABLE)
+        val n = avisos(app).createNotification(sesion, com.google.common.collect.ImmutableList.of(), object : androidx.media3.session.MediaNotification.ActionFactory {
+            override fun createMediaAction(s: androidx.media3.session.MediaSession, i: androidx.core.graphics.drawable.IconCompat, t: CharSequence, c: Int) = androidx.core.app.NotificationCompat.Action(i, t, toque)
+            override fun createCustomAction(s: androidx.media3.session.MediaSession, i: androidx.core.graphics.drawable.IconCompat, t: CharSequence, a: String, e: android.os.Bundle) = androidx.core.app.NotificationCompat.Action(i, t, toque)
+            override fun createCustomActionFromCustomCommandButton(s: androidx.media3.session.MediaSession, b: androidx.media3.session.CommandButton) = error("no hay botones propios")
+            override fun createMediaActionPendingIntent(s: androidx.media3.session.MediaSession, c: Long) = toque
+        }) {}.notification
+        assertEquals(R.drawable.logo_mini, n.smallIcon.resId); assertTrue(n.actions.isNotEmpty())
+    }
+
     @Test fun `la cola llega al servicio y vuelve al abrir de nuevo`() {
         val servicio = control.get()
         val cn = ComponentName(app, Servicio::class.java)
