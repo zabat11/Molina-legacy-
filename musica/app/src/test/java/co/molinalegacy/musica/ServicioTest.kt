@@ -16,6 +16,8 @@ import org.robolectric.Shadows.shadowOf
 /** La pantalla pidiéndole música al servicio verdadero. */
 @RunWith(RobolectricTestRunner::class)
 class ServicioTest {
+    private val control = Robolectric.buildService(Servicio::class.java).create()
+    @org.junit.After fun cerrar() { control.destroy() }
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private fun esperar(que: () -> Boolean) {
         val limite = System.currentTimeMillis() + 10_000
@@ -42,18 +44,15 @@ class ServicioTest {
         val b = java.nio.ByteBuffer.allocate(44 + datos).order(java.nio.ByteOrder.LITTLE_ENDIAN)
         b.put("RIFF".toByteArray()).putInt(36 + datos).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16).put("data".toByteArray()).putInt(datos)
         val f = java.io.File.createTempFile("tema", ".wav").apply { writeBytes(b.array()); deleteOnExit() }
-        val control = Robolectric.buildService(Servicio::class.java).create()
         val player = control.get().onGetSession(androidx.media3.session.MediaSession.ControllerInfo.createTestOnlyControllerInfo("x", 1, 1, 1, 1, true, android.os.Bundle()))!!.player
         val inicio = leerBiblioteca(app).take(3).map { it.copy(uri = android.net.Uri.fromFile(f)).aItem(mezcla = true) }
         player.setMediaItems(inicio); player.prepare(); player.play()
         esperar { player.mediaItemCount == 18 }
         val claves = (0 until 18).map { player.getMediaItemAt(it) }
         assertEquals(18, claves.map { it.clave }.distinct().size); assertTrue(claves.all { it.mezcla && it.localConfiguration != null })
-        control.destroy()
     }
 
     @Test fun `la cola llega al servicio y vuelve al abrir de nuevo`() {
-        val control = Robolectric.buildService(Servicio::class.java).create()
         val servicio = control.get()
         val cn = ComponentName(app, Servicio::class.java)
         shadowOf(app).setComponentNameAndServiceForBindService(cn, servicio.onBind(Intent(MediaSessionService.SERVICE_INTERFACE).setComponent(cn)))
@@ -65,14 +64,39 @@ class ServicioTest {
         assertEquals(musica[1].uri, player.currentMediaItem!!.localConfiguration!!.uri)
         assertTrue(player.playWhenReady)
         esperar { modelo.cola().map { it.second } == listOf("3") }
-        modelo.ponerDeSiguiente(musica[0])
+        modelo.ponerDeSiguiente(listOf(musica[0]))
         esperar { modelo.cola().map { it.second } == listOf("1", "3") }
+        modelo.dormir(10, false); esperar { modelo.sonando.dormir > android.os.SystemClock.elapsedRealtime() }
+        modelo.dormir(0, true); esperar { modelo.sonando.dormir == AL_ACABAR && player.playWhenReady }
+        modelo.dormir(0, false); esperar { modelo.sonando.dormir == 0L }
         esperar { app.getSharedPreferences("cola", 0).getString("items", "")!!.let { it.isNotEmpty() && deTexto(it).size == 4 } }
-        control.destroy()
 
+        control.destroy()
         val otro = Robolectric.buildService(Servicio::class.java).create()
         val p2 = otro.get().onGetSession(androidx.media3.session.MediaSession.ControllerInfo.createTestOnlyControllerInfo("x", 1, 1, 1, 1, true, android.os.Bundle()))!!.player
         assertEquals(4, p2.mediaItemCount); assertFalse(p2.playWhenReady)
         otro.destroy()
+    }
+
+    /** Escoger la foto, guardarla en la copia y recuperarla en otro teléfono. */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test fun `el diseno con su foto sobrevive en la copia`() {
+        val cn = ComponentName(app, Servicio::class.java)
+        shadowOf(app).setComponentNameAndServiceForBindService(cn, control.get().onBind(Intent(MediaSessionService.SERVICE_INTERFACE).setComponent(cn)))
+        val modelo = Modelo(app)
+        val original = java.io.File.createTempFile("foto", ".png").apply { deleteOnExit() }
+        original.outputStream().use { android.graphics.Bitmap.createBitmap(3200, 1000, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }
+        var aviso = ""
+        modelo.escogerFoto(android.net.Uri.fromFile(original)) { aviso = it }
+        esperar { modelo.fotoNueva != null || aviso.isNotEmpty() }; assertEquals("", aviso)
+        modelo.aplicar(Gusto(fondo = Fondo.FOTO, foto = modelo.fotoNueva!!, tamano = 1.15f))
+        val destino = java.io.File.createTempFile("copia", ".json").apply { deleteOnExit() }
+        modelo.guardarCopia(android.net.Uri.fromFile(destino)) { aviso = it }; esperar { aviso == "Copia guardada" }
+        modelo.aplicar(Gusto()); esperar { app.filesDir.listFiles()!!.none { it.name.startsWith("fondo-") } }
+        modelo.recuperarCopia(android.net.Uri.fromFile(destino)) { aviso = it }; esperar { aviso.startsWith("Copia recuperada") }
+        assertEquals(Fondo.FOTO, modelo.gusto.fondo); assertEquals(1.15f, modelo.gusto.tamano)
+        val b = android.graphics.BitmapFactory.decodeFile(java.io.File(app.filesDir, modelo.gusto.foto).path)
+        assertEquals(1600 to 500, b.width to b.height)
+        assertEquals(modelo.gusto, Modelo(app).gusto)
     }
 }

@@ -4,15 +4,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 
-val Violeta = Color(0xFF7A2BFF)
-val VioletaClaro = Color(0xFFB58CFF)
+val LocalGusto = staticCompositionLocalOf { Gusto() }
+
+/** El color de la app: para iconos y botones, para letras, y para lo que va encima de un botón. */
+val Acento @Composable get() = MaterialTheme.colorScheme.primary
+val AcentoClaro @Composable get() = MaterialTheme.colorScheme.secondary
+val SobreAcento @Composable get() = MaterialTheme.colorScheme.onPrimary
 val Gris = Color(0xFFA9A6B3)
 val Raya = Color(0xFF1B1A20)
 val Panel = Color(0xFF141318)
@@ -25,24 +33,26 @@ private val Figtree = familia(R.font.figtree)
 private val Gabarito = familia(R.font.gabarito)
 
 @Composable
-fun Tema(contenido: @Composable () -> Unit) {
+fun Tema(gusto: Gusto = Gusto(), contenido: @Composable () -> Unit) {
     val t = Typography()
+    fun TextStyle.a(familia: FontFamily, peso: Int = 400) = copy(fontFamily = familia, fontWeight = FontWeight(peso), fontSize = fontSize * gusto.tamano, lineHeight = lineHeight * gusto.tamano)
+    val fuerte = remember(gusto.color) { legible(gusto.color, 2.6) }
+    val claro = remember(gusto.color) { legible(gusto.color, 6.0) }
     MaterialTheme(
         darkColorScheme(
-            primary = Violeta, onPrimary = Color.White, secondary = VioletaClaro, background = Color.Black, onBackground = Color.White,
+            primary = Color(fuerte), onPrimary = Color(encima(fuerte)), secondary = Color(claro), background = Color.Black, onBackground = Color.White,
             surface = Color.Black, onSurface = Color.White, onSurfaceVariant = Gris, surfaceContainer = Panel, surfaceContainerLow = Panel,
             surfaceContainerHigh = Color(0xFF1D1B23), surfaceContainerHighest = Color(0xFF25232C), outlineVariant = Raya,
         ),
         typography = Typography(
-            headlineSmall = t.headlineSmall.copy(fontFamily = Gabarito, fontWeight = FontWeight(600)),
-            titleLarge = t.titleLarge.copy(fontFamily = Gabarito, fontWeight = FontWeight(600)),
-            titleMedium = t.titleMedium.copy(fontFamily = Gabarito, fontWeight = FontWeight(600)),
-            bodyLarge = t.bodyLarge.copy(fontFamily = Figtree, fontWeight = FontWeight(500)),
-            bodyMedium = t.bodyMedium.copy(fontFamily = Figtree),
-            bodySmall = t.bodySmall.copy(fontFamily = Figtree),
-            labelLarge = t.labelLarge.copy(fontFamily = Figtree, fontWeight = FontWeight(600)),
-            labelMedium = t.labelMedium.copy(fontFamily = Figtree),
+            headlineSmall = t.headlineSmall.a(Gabarito, 600),
+            titleLarge = t.titleLarge.a(Gabarito, 600),
+            titleMedium = t.titleMedium.a(Gabarito, 600),
+            bodyLarge = t.bodyLarge.a(Figtree, 500),
+            bodyMedium = t.bodyMedium.a(Figtree),
+            bodySmall = t.bodySmall.a(Figtree),
+            labelLarge = t.labelLarge.a(Figtree, 600),
+            labelMedium = t.labelMedium.a(Figtree),
         ),
-        content = contenido,
-    )
+    ) { CompositionLocalProvider(LocalGusto provides gusto, content = contenido) }
 }

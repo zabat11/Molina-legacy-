@@ -65,9 +65,9 @@ class LogicaTest {
         val r = m.resumen()
         assertEquals(listOf("b" to 2, "a" to 1), r.masEscuchadas); assertEquals(3, r.escuchas); assertEquals(1, r.saltos); assertEquals(214_000, r.tiempo); assertEquals("c", r.recientes.first())
         m.marcarFavorita("a", true); m.marcarFavorita("a", true); assertEquals(listOf("a"), m.favoritas()); m.marcarFavorita("a", false); assertTrue(m.favoritas().isEmpty())
-        val l = m.crearLista(" Gym "); m.agregar(l, "a"); m.agregar(l, "b"); m.agregar(l, "a")
+        val l = m.crearLista(" Gym "); m.agregar(l, listOf("a")); m.agregar(l, listOf("b")); m.agregar(l, listOf("a"))
         assertEquals(Lista(l, "Gym", listOf("a", "b")), m.listas().single())
-        m.quitar(l, "a"); assertEquals(listOf("b"), m.listas().single().claves); m.borrarLista(l); assertTrue(m.listas().isEmpty())
+        m.quitar(l, listOf("a")); assertEquals(listOf("b"), m.listas().single().claves); m.borrarLista(l); assertTrue(m.listas().isEmpty())
     }
 
     @Test fun `la cola se guarda y se recupera igual`() {

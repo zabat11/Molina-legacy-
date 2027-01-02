@@ -4,12 +4,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Todo lo aprendido, para llevarlo en un archivo a otro teléfono. Las canciones no van: se reconocen por título, artista y duración. */
-data class Copia(val escuchas: List<Escucha>, val favoritas: List<String>, val vetadas: List<String>, val listas: List<Pair<String, List<String>>>) {
+data class Copia(val escuchas: List<Escucha>, val favoritas: List<String>, val vetadas: List<String>, val listas: List<Pair<String, List<String>>>, val gusto: String? = null, val foto: String? = null) {
     fun aTexto(): String = JSONObject()
         .put("app", APP).put("version", 1)
         .put("escuchas", JSONArray().also { a ->
             escuchas.forEach { a.put(JSONArray().put(it.inicio).put(it.clave).put(it.escuchado).put(it.duracion).put(it.fin.name).put(it.anterior ?: JSONObject.NULL)) }
         })
+        .putOpt("gusto", gusto).putOpt("foto", foto)
         .put("favoritas", JSONArray(favoritas)).put("vetadas", JSONArray(vetadas))
         .put("listas", JSONArray().also { a -> listas.forEach { (n, c) -> a.put(JSONObject().put("nombre", n).put("claves", JSONArray(c))) } })
         .toString()
@@ -28,6 +29,7 @@ data class Copia(val escuchas: List<Escucha>, val favoritas: List<String>, val v
                 (0 until e.length()).map { n -> e.getJSONArray(n).let { Escucha(it.getLong(0), it.getString(1), it.getLong(2), it.getLong(3), Fin.valueOf(it.getString(4)), if (it.isNull(5)) null else it.getString(5)) } },
                 textos(o.getJSONArray("favoritas")), textos(o.getJSONArray("vetadas")),
                 (0 until l.length()).map { n -> l.getJSONObject(n).let { it.getString("nombre") to textos(it.getJSONArray("claves")) } },
+                o.optString("gusto").ifEmpty { null }, o.optString("foto").ifEmpty { null },
             )
         }
     }

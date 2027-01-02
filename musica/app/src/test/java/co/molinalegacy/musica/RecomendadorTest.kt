@@ -91,8 +91,8 @@ class RecomendadorTest {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         val a = Memoria(ctx, null)
         a.guardar(Escucha(5, "ñ\"|x", 90_000, 200_000, Fin.COMPLETA, null)); a.guardar(Escucha(6, "b", 3_000, 200_000, Fin.SALTO, "ñ\"|x"))
-        a.marcarFavorita("b", true); a.vetar("c", true); a.agregar(a.crearLista("Gym"), "b")
-        val b = Memoria(ctx, null).apply { agregar(crearLista("Gym"), "z"); marcarFavorita("z", true) }
+        a.marcarFavorita("b", true); a.vetar("c", true); a.agregar(a.crearLista("Gym"), listOf("b"))
+        val b = Memoria(ctx, null).apply { agregar(crearLista("Gym"), listOf("z")); marcarFavorita("z", true) }
         repeat(2) { b.recuperar(Copia.deTexto(a.copiar().aTexto())) }
         assertEquals(a.escuchas(), b.escuchas()); assertEquals(setOf("b", "z"), b.favoritas().toSet()); assertEquals(listOf("c"), b.vetadas())
         assertEquals(listOf("z", "b"), b.listas().single().claves)

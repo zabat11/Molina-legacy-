@@ -14,7 +14,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ class Principal : ComponentActivity() {
     }
 
     private val avisar: (String) -> Unit = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+    private val foto = registerForActivityResult(PickVisualMedia()) { it?.let { u -> modelo.escogerFoto(u, avisar) } }
     private val guardar = registerForActivityResult(CreateDocument("application/json")) { it?.let { u -> modelo.guardarCopia(u, avisar) } }
     private val recuperar = registerForActivityResult(OpenDocument()) { it?.let { u -> modelo.recuperarCopia(u, avisar) } }
 
@@ -40,9 +43,10 @@ class Principal : ComponentActivity() {
         super.onCreate(estado)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         setContent {
-            Tema {
+            Tema(modelo.gusto) {
                 if (!concedido) PedirPermiso { pedir.launch(permiso) }
-                else Pantallas(modelo.coleccion, modelo.recuerdos, modelo, modelo::editar, modelo.propuestas, modelo::vetar, { guardar.launch("Molina Music ${LocalDate.now()}.json") }) { recuperar.launch(arrayOf("*/*")) }
+                else Pantallas(modelo.coleccion, modelo.recuerdos, modelo, modelo::editar, modelo.propuestas, modelo::vetar, { guardar.launch("Molina Music ${LocalDate.now()}.json") }, { recuperar.launch(arrayOf("*/*")) },
+                    Ajustes(modelo.gusto, modelo::aplicar, { foto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, modelo.fotoNueva) { modelo.fotoNueva = null })
             }
         }
     }

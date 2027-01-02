@@ -45,6 +45,8 @@ class Memoria(ctx: Context, nombre: String? = "memoria.db") : SQLiteOpenHelper(c
 
     fun favoritas(): List<String> = claves("SELECT clave FROM favorita ORDER BY cuando DESC")
 
+    fun marcarFavoritas(claves: List<String>) = todas { claves.forEach { marcar("favorita", it, true) } }
+
     fun marcarFavorita(clave: String, si: Boolean) { marcar("favorita", clave, si); cambio() }
 
     /** Las que no quiere en las sugerencias. */
@@ -65,20 +67,14 @@ class Memoria(ctx: Context, nombre: String? = "memoria.db") : SQLiteOpenHelper(c
     fun copiar() = Copia(escuchas(), favoritas(), vetadas(), listas().map { it.nombre to it.claves })
 
     /** Suma la copia a lo que ya hay: no borra nada, y recuperar dos veces no duplica. */
-    fun recuperar(c: Copia) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            c.escuchas.forEach(::escribir)
-            c.favoritas.asReversed().forEach { marcar("favorita", it, true) }
-            c.vetadas.asReversed().forEach { marcar("vetada", it, true) }
-            c.listas.forEach { (nombre, claves) ->
-                val id = listas().firstOrNull { it.nombre == nombre }?.id ?: db.insertOrThrow("lista", null, ContentValues().apply { put("nombre", nombre) })
-                claves.forEach { enLista(id, it) }
-            }
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
-        cambio()
+    fun recuperar(c: Copia) = todas {
+        c.escuchas.forEach(::escribir)
+        c.favoritas.asReversed().forEach { marcar("favorita", it, true) }
+        c.vetadas.asReversed().forEach { marcar("vetada", it, true) }
+        c.listas.forEach { (nombre, claves) ->
+            val id = listas().firstOrNull { it.nombre == nombre }?.id ?: writableDatabase.insertOrThrow("lista", null, ContentValues().apply { put("nombre", nombre) })
+            claves.forEach { enLista(id, it) }
+        }
     }
 
     fun listas(): List<Lista> = readableDatabase.rawQuery("SELECT id, nombre FROM lista ORDER BY nombre COLLATE NOCASE", null).use { f ->
@@ -94,13 +90,21 @@ class Memoria(ctx: Context, nombre: String? = "memoria.db") : SQLiteOpenHelper(c
 
     fun borrarLista(id: Long) { writableDatabase.delete("lista", "id=?", arrayOf("$id")); cambio() }
 
-    fun agregar(lista: Long, clave: String) { enLista(lista, clave); cambio() }
+    fun agregar(lista: Long, claves: List<String>) = todas { claves.forEach { enLista(lista, it) } }
 
     private fun enLista(lista: Long, clave: String) {
         writableDatabase.insertWithOnConflict("en_lista", null, ContentValues().apply { put("lista", lista); put("clave", clave) }, CONFLICT_IGNORE)
     }
 
-    fun quitar(lista: Long, clave: String) { writableDatabase.delete("en_lista", "lista=? AND clave=?", arrayOf("$lista", clave)); cambio() }
+    fun quitar(lista: Long, claves: List<String>) = todas { claves.forEach { writableDatabase.delete("en_lista", "lista=? AND clave=?", arrayOf("$lista", it)) } }
+
+    /** Todo o nada, y un solo aviso a las pantallas. */
+    private fun todas(accion: () -> Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try { accion(); db.setTransactionSuccessful() } finally { db.endTransaction() }
+        cambio()
+    }
 
     fun resumen(): Resumen {
         val (escuchas, tiempo, saltos) = readableDatabase.rawQuery("SELECT TOTAL(cuenta), TOTAL(escuchado), TOTAL(fin='SALTO' AND cuenta=0) FROM escucha", null).use { f ->

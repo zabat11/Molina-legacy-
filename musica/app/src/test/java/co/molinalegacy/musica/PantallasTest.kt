@@ -47,8 +47,9 @@ class PantallasTest {
         override fun ir(ms: Long) { hechos += "ir" }
         override fun aleatorio() { sonando = sonando.copy(aleatorio = !sonando.aleatorio) }
         override fun repetir() { sonando = sonando.copy(repetir = 2) }
-        override fun ponerDeSiguiente(c: Cancion) { hechos += "despues ${c.id}" }
-        override fun alFinal(c: Cancion) { hechos += "final ${c.id}" }
+        override fun ponerDeSiguiente(canciones: List<Cancion>) { hechos += "despues ${canciones.map { it.id }}" }
+        override fun alFinal(canciones: List<Cancion>) { hechos += "final ${canciones.map { it.id }}" }
+        override fun dormir(minutos: Int, acabar: Boolean) { hechos += "dormir $minutos $acabar"; sonando = sonando.copy(dormir = if (minutos > 0) android.os.SystemClock.elapsedRealtime() + minutos * 60_000L else if (acabar) AL_ACABAR else 0) }
         override fun cola() = listOf(1 to "3", 2 to "4")
         override fun irACola(indice: Int) { hechos += "cola $indice" }
         override fun quitarDeCola(indice: Int) { hechos += "quitar $indice" }
@@ -58,7 +59,11 @@ class PantallasTest {
     private val editar: Editar = { it(memoria); rec = Recuerdos(memoria.favoritas(), memoria.listas(), memoria.vetadas(), memoria.resumen()) }
 
     private val prop = Propuestas("Sábado en la noche", listOf(Sugerencia(musica[2], "La pone mucho en la noche"), Sugerencia(musica[7], "Suele ir después de «Camino a casa»"), Sugerencia(musica[3], "Hace 3 semanas no la oye"), Sugerencia(musica[5], "Casi no la ha oído")), listOf(Sugerencia(musica[3], "Hace 3 semanas no la oye")), 42)
-    private fun abrir() = regla.setContent { Tema { Pantallas(col, rec, mando, editar, prop, { c, si -> editar { vetar(c.clave, si) } }, { hechos += "guardar" }) { hechos += "recuperar" } } }
+    private var gusto by mutableStateOf(Gusto())
+    private var fotoNueva by mutableStateOf<String?>(null)
+    private fun abrir() = regla.setContent {
+        Tema(gusto) { Pantallas(col, rec, mando, editar, prop, { c, si -> editar { vetar(c.clave, si) } }, { hechos += "guardar" }, { hechos += "recuperar" }, Ajustes(gusto, { gusto = it }, { hechos += "foto" }, fotoNueva) { fotoNueva = null }) }
+    }
     private fun tocar(t: String) { regla.onAllNodesWithText(t).onLast().performClick(); regla.waitForIdle() }
     private fun boton(t: String) { regla.onAllNodesWithContentDescription(t).onLast().performClick(); regla.waitForIdle() }
 
@@ -80,6 +85,56 @@ class PantallasTest {
         tocar("Mi memoria"); regla.onNodeWithText("2 veces  ·  Sabana Norte").assertExists(); foto("6-memoria"); tocar("Guardar una copia"); assertEquals("guardar", hechos.last()); tocar("Recuperar una copia"); tocar("Escoger archivo"); assertEquals("recuperar", hechos.last()); boton("Volver")
         tocar("Artistas"); foto("7-artistas"); tocar("Marta Ruiz"); regla.onNodeWithText("Ladera").assertExists(); boton("Volver"); boton("Volver")
         boton("Buscar"); regla.onNode(hasSetTextAction()).performTextInput("rio valle"); regla.waitForIdle(); regla.onNodeWithText("Noche de río").assertExists(); foto("8-buscar")
+    }
+
+    /** Una foto muy clara: lo más difícil para leer encima. */
+    private fun fotoClara() = "fondo-1.jpg".also { n ->
+        val b = android.graphics.Bitmap.createBitmap(300, 600, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(b).apply {
+            drawColor(0xFFF7F3E6.toInt())
+            listOf(0xFF7EC8E3, 0xFFF4A259, 0xFF8CB369).forEachIndexed { i, c -> drawCircle(70f + i * 80, 120f + i * 180, 90f, android.graphics.Paint().apply { color = c.toInt() }) }
+        }
+        java.io.File(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().filesDir, n).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+    }
+
+    private fun bajarA(t: String) { regla.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(t) or hasContentDescription(t)); regla.waitForIdle() }
+
+    @Test fun aMiManera() {
+        mando.sonando = Sonando(musica[1], true)
+        abrir(); boton("A mi manera"); foto("11-manera")
+        tocar("Una foto mía"); assertEquals("foto", hechos.last())
+        fotoNueva = fotoClara(); regla.waitForIdle(); assertNull(fotoNueva)
+        regla.onNodeWithContentDescription("Dorado").performScrollTo().performClick()
+        regla.waitUntil(5000) { Thread.sleep(50); true }; foto("12-foto"); Thread.sleep(300); regla.waitForIdle(); foto("12b-foto")
+        bajarA("Cuadrada"); tocar("Muy grande"); tocar("Cuadrada")
+        bajarA("Subir Los cuadros"); boton("Subir Los cuadros"); bajarA("Álbumes"); tocar("Álbumes"); foto("13-piezas")
+        bajarA("Atrás y adelante 10 segundos"); tocar("Atrás y adelante 10 segundos")
+        assertEquals(Gusto(), gusto)
+        boton("Volver"); regla.onNodeWithText("Todavía no los ha guardado.").assertExists(); tocar("Guardarlos")
+        assertEquals(Fondo.FOTO, gusto.fondo); assertFalse(gusto.redonda); assertEquals(1.3f, gusto.tamano); assertEquals(0xFFD4AF37.toInt(), gusto.color)
+        assertEquals(listOf(Pieza.CUADRICULA, Pieza.PARA_USTED, Pieza.LISTAS), gusto.visibles(Grupo.INICIO)); assertFalse(Pieza.ALBUMES in gusto)
+        Thread.sleep(300); regla.waitForIdle(); foto("14-inicio-suyo"); regla.onNodeWithText("Álbumes").assertDoesNotExist()
+        regla.onAllNodesWithText("Café amargo").onLast().performClick(); regla.waitForIdle(); foto("15-grande-suyo")
+        boton("Adelante 10 segundos"); assertEquals("ir", hechos.last())
+        boton("Cerrar"); boton("A mi manera"); bajarA("Volver al diseño original"); tocar("Volver al diseño original"); tocar("Aplicar"); assertEquals(Gusto(), gusto)
+    }
+
+    @Test fun temporizador() {
+        mando.sonando = Sonando(musica[1], true)
+        abrir(); boton("Temporizador"); foto("16-dormir"); tocar("30 min"); assertEquals("dormir 30 true", hechos.last())
+        boton("Temporizador"); regla.onNodeWithText("Faltan", substring = true).assertExists(); tocar("Quitar el temporizador"); assertEquals("dormir 0 false", hechos.last())
+        boton("Temporizador"); regla.onNode(hasSetTextAction()).performTextInput("25"); tocar("Poner"); assertEquals("dormir 25 true", hechos.last())
+    }
+
+    @Test fun variasCanciones() {
+        editar { crearLista("Para trabajar") }
+        abrir(); tocar("Canciones")
+        regla.onNodeWithText("Café amargo").performTouchInput { longClick() }; regla.waitForIdle(); tocar("Camino a casa"); foto("17-varias")
+        assertTrue(hechos.isEmpty())
+        boton("Agregar a una lista"); tocar("Para trabajar"); assertEquals(setOf(musica[1].clave, musica[2].clave), rec.listas.single().claves.toSet())
+        regla.onNodeWithText("Ladera").performTouchInput { longClick() }; regla.waitForIdle(); boton("Seleccionar todas"); boton("Más acciones"); tocar("Marcar favoritas"); assertEquals(8, rec.favoritas.size)
+        regla.onNodeWithText("Ladera").performTouchInput { longClick() }; regla.waitForIdle(); boton("Más acciones"); tocar("Poner al final de la cola"); assertEquals("final [4]", hechos.last())
+        tocar("Ladera"); assertTrue(hechos.last().startsWith("tocar"))
     }
 
     @Test fun permisoYVacio() {

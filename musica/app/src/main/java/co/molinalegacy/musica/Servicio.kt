@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -21,6 +22,8 @@ import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
@@ -34,6 +37,7 @@ class Servicio : MediaSessionService() {
     private var sesion: MediaSession? = null
     private val disco = Executors.newSingleThreadExecutor()
     private lateinit var vigia: Vigia
+    private lateinit var dormilon: Dormilon
     /** Cuándo sonó por última vez cada canción, para el aleatorio. */
     private val ultimas = ConcurrentHashMap<String, Long>()
 
@@ -52,6 +56,8 @@ class Servicio : MediaSessionService() {
         player.addListener(vigia)
         player.addListener(Barajador(player, ultimas))
         player.addListener(Mezclador(player, memoria))
+        dormilon = Dormilon(player) { sesion?.setSessionExtras(Bundle().apply { putLong("dormir", it) }) }
+        player.addListener(dormilon)
         disco.execute { memoria.escuchas(System.currentTimeMillis() - 7 * DIA).forEach { ultimas.merge(it.clave, it.inicio, ::maxOf) } }
         leerCola(this)?.let {
             player.setMediaItems(it.mediaItems, it.startIndex, it.startPositionMs)
@@ -71,6 +77,7 @@ class Servicio : MediaSessionService() {
     override fun onDestroy() {
         sesion?.run {
             vigia.cerrar()
+            dormilon.poner(0, false)
             guardarCola(player, false)
             player.release()
             release()
@@ -103,6 +110,18 @@ class Servicio : MediaSessionService() {
     }
 
     private inner class Respuestas : MediaSession.Callback {
+        // El temporizador solo lo maneja esta app, no cualquier otra que se conecte a la música.
+        override fun onConnect(s: MediaSession, c: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+            if (c.packageName != packageName) super.onConnect(s, c)
+            else MediaSession.ConnectionResult.AcceptedResultBuilder(s)
+                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(SessionCommand(DORMIR, Bundle.EMPTY)).build()).build()
+
+        override fun onCustomCommand(s: MediaSession, c: MediaSession.ControllerInfo, orden: SessionCommand, datos: Bundle): ListenableFuture<SessionResult> {
+            if (orden.customAction != DORMIR) return super.onCustomCommand(s, c, orden, datos)
+            dormilon.poner(datos.getInt("minutos"), datos.getBoolean("acabar"))
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         // El archivo no viaja con la canción entre la pantalla y el servicio: hay que volver a ponerlo.
         override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: List<MediaItem>): ListenableFuture<List<MediaItem>> =
             Futures.immediateFuture(items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() })
@@ -119,6 +138,51 @@ class Servicio : MediaSessionService() {
         }
         prefs.putInt("indice", p.currentMediaItemIndex).putLong("posicion", p.currentPosition).apply()
     }
+}
+
+const val DORMIR = "dormir"
+const val AL_ACABAR = -1L
+
+/** El temporizador: baja el volumen de a poco y pausa, o espera a que acabe la canción. */
+@OptIn(UnstableApi::class)
+class Dormilon(private val player: ExoPlayer, private val avisar: (Long) -> Unit) : Player.Listener {
+    private val reloj = Handler(Looper.getMainLooper())
+    private var hasta = 0L
+    private var acabar = false
+
+    fun poner(minutos: Int, acabar: Boolean) {
+        reloj.removeCallbacksAndMessages(null)
+        player.pauseAtEndOfMediaItems = false
+        player.volume = 1f
+        this.acabar = acabar
+        hasta = if (minutos > 0) SystemClock.elapsedRealtime() + minutos * 60_000L else 0
+        if (hasta > 0) { programar(); avisar(hasta) } else if (acabar) esperar() else avisar(0)
+    }
+
+    private fun programar() {
+        reloj.removeCallbacksAndMessages(null)
+        reloj.postDelayed(::vencer, hasta - SystemClock.elapsedRealtime())
+    }
+
+    private fun vencer() {
+        if (!player.playWhenReady) poner(0, false) else if (acabar) esperar() else { hasta = 0; bajar(20) }
+    }
+
+    private fun esperar() { hasta = 0; player.pauseAtEndOfMediaItems = true; avisar(AL_ACABAR) }
+
+    private fun bajar(n: Int) {
+        if (n == 0) { player.pause(); poner(0, false); return }
+        player.volume = n / 20f
+        reloj.postDelayed({ bajar(n - 1) }, 250)
+    }
+
+    /** Con la música en pausa el teléfono se duerme y el reloj se atrasa: al volver a sonar se pone al día. */
+    override fun onIsPlayingChanged(suena: Boolean) {
+        if (suena && hasta > 0) if (SystemClock.elapsedRealtime() >= hasta) poner(0, false) else programar()
+    }
+
+    override fun onPlayWhenReadyChanged(si: Boolean, razon: Int) { if (razon == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) poner(0, false) }
+    override fun onPlaybackStateChanged(estado: Int) { if (estado == Player.STATE_ENDED) poner(0, false) }
 }
 
 fun recomendador(ctx: Context, memoria: Memoria, canciones: List<Cancion> = leerBiblioteca(ctx)): Recomendador {
