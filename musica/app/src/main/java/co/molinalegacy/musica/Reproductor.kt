@@ -185,7 +185,7 @@ private fun giro(gira: Boolean, id: Long): FloatState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () -> Unit, cola: () -> Unit, corazon: () -> Unit, opciones: () -> Unit, aplicar: (Gusto) -> Unit, dormir: () -> Unit) {
+fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () -> Unit, cola: () -> Unit, corazon: () -> Unit, opciones: () -> Unit, aplicar: (Gusto) -> Unit, sonido: () -> Unit, dormir: () -> Unit) {
     val p = posicion(mando)
     val s = mando.sonando
     val g = LocalGusto.current
@@ -210,6 +210,7 @@ fun ReproductorGrande(c: Cancion, favorita: Boolean, mando: Mando, cerrar: () ->
                     Text(c.titulo, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                     Text(c.artista, color = Color(0xFFCBC6D6), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 }
+                Boton(Icons.Filled.Equalizer, "Sonido", sonido)
                 Boton(Icons.AutoMirrored.Filled.QueueMusic, "Ver la cola", cola)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
@@ -296,7 +297,7 @@ fun HojaCola(col: Coleccion, mando: Mando, cerrar: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HojaOpciones(c: Cancion, enLista: Long?, favorita: Boolean, vetada: Boolean, listas: List<Lista>, mando: Mando, editar: Editar, corazon: () -> Unit, vetar: (Boolean) -> Unit, avisar: (String) -> Unit, verArtista: () -> Unit, cerrar: () -> Unit) {
+fun HojaOpciones(c: Cancion, enLista: Long?, favorita: Boolean, vetada: Boolean, listas: List<Lista>, mando: Mando, editar: Editar, corazon: () -> Unit, vetar: (Boolean) -> Unit, avisar: (String) -> Unit, corregir: (() -> Unit)?, verArtista: () -> Unit, cerrar: () -> Unit) {
     var elegir by remember { mutableStateOf(false) }
     var crear by remember { mutableStateOf(false) }
     if (crear) { PedirNombre("Nueva lista", "", cerrar) { n -> editar { agregar(crearLista(n), listOf(c.clave)) }; avisar("Agregada a «${n.trim()}»") }; return }
@@ -327,6 +328,7 @@ fun HojaOpciones(c: Cancion, enLista: Long?, favorita: Boolean, vetada: Boolean,
                     vetar(!vetada); avisar(if (vetada) "Puede volver a salir en las sugerencias" else "No saldrá más en las sugerencias"); cerrar()
                 }
                 if (enLista != null) Opcion(Icons.Filled.RemoveCircleOutline, "Quitar de esta lista") { editar { quitar(enLista, listOf(c.clave)) }; cerrar() }
+                if (corregir != null) Opcion(Icons.Filled.Edit, "Corregir nombre") { corregir(); cerrar() }
                 val ctx = LocalContext.current
                 Opcion(Icons.Filled.Share, "Compartir") { compartir(ctx, listOf(c)); cerrar() }
                 Opcion(Icons.Filled.Person, "Ver más de ${c.artista}") { verArtista(); cerrar() }

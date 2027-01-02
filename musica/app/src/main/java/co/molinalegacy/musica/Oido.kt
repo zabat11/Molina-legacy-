@@ -1,13 +1,5 @@
 package co.molinalegacy.musica
 
-import android.content.Context
-import androidx.annotation.OptIn
-import androidx.media3.common.C
-import androidx.media3.common.Format
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -105,32 +97,4 @@ internal fun fourier(re: FloatArray, im: FloatArray) {
         }
         largo = largo shl 1
     }
-}
-
-/** Deja pasar el sonido intacto y le cuenta al [Oido] qué sale y por dónde va. */
-@OptIn(UnstableApi::class)
-class Salida(sink: AudioSink) : ForwardingAudioSink(sink) {
-    private var canales = 0
-    private var tipo = C.ENCODING_INVALID
-    private var pendiente = false // el mismo trozo se ofrece varias veces hasta que cabe
-
-    override fun configure(formato: Format, tamano: Int, salidas: IntArray?) {
-        super.configure(formato, tamano, salidas)
-        canales = formato.channelCount; tipo = formato.pcmEncoding
-        if (formato.sampleRate > 0) Oido.formato(formato.sampleRate)
-    }
-
-    override fun handleBuffer(pcm: ByteBuffer, us: Long, cuantos: Int): Boolean {
-        if (!pendiente && (tipo == C.ENCODING_PCM_16BIT || tipo == C.ENCODING_PCM_FLOAT)) Oido.oir(pcm, us, canales, tipo == C.ENCODING_PCM_FLOAT)
-        return super.handleBuffer(pcm, us, cuantos).also { pendiente = !it }
-    }
-
-    override fun getCurrentPositionUs(termino: Boolean) = super.getCurrentPositionUs(termino).also { if (it != AudioSink.CURRENT_POSITION_NOT_SET) Oido.va(it) }
-    override fun flush() { pendiente = false; super.flush() }
-    override fun reset() { pendiente = false; super.reset() }
-}
-
-@OptIn(UnstableApi::class)
-class Fabrica(ctx: Context) : DefaultRenderersFactory(ctx) {
-    override fun buildAudioSink(ctx: Context, flotante: Boolean, velocidad: Boolean): AudioSink? = super.buildAudioSink(ctx, flotante, velocidad)?.let(::Salida)
 }

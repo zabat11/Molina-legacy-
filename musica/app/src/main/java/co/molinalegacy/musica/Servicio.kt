@@ -38,6 +38,7 @@ class Servicio : MediaSessionService() {
     private val disco = Executors.newSingleThreadExecutor()
     private lateinit var vigia: Vigia
     private lateinit var dormilon: Dormilon
+    private lateinit var tecnico: Tecnico
     /** Cuándo sonó por última vez cada canción, para el aleatorio. */
     private val ultimas = ConcurrentHashMap<String, Long>()
 
@@ -54,13 +55,17 @@ class Servicio : MediaSessionService() {
             disco.execute { memoria.guardar(e) }
         })
         player.addListener(vigia)
-        player.addListener(Barajador(player, ultimas))
+        val barajador = Barajador(player, ultimas)
+        player.addListener(barajador)
+        Mesa.cargar(this)
+        tecnico = Tecnico(this, player, barajador, memoria)
+        player.addListener(tecnico)
         player.addListener(Mezclador(player, memoria))
         dormilon = Dormilon(player) { sesion?.setSessionExtras(Bundle().apply { putLong("dormir", it) }) }
         player.addListener(dormilon)
         disco.execute { memoria.escuchas(System.currentTimeMillis() - 7 * DIA).forEach { ultimas.merge(it.clave, it.inicio, ::maxOf) } }
         leerCola(this)?.let {
-            player.setMediaItems(it.mediaItems, it.startIndex, it.startPositionMs)
+            player.setMediaItems(it.mediaItems.map { i -> i.conCruce() }, it.startIndex, it.startPositionMs)
             player.prepare()
         }
         player.addListener(object : Player.Listener {
@@ -78,6 +83,7 @@ class Servicio : MediaSessionService() {
         sesion?.run {
             vigia.cerrar()
             dormilon.poner(0, false)
+            tecnico.cerrar()
             guardarCola(player, false)
             player.release()
             release()
@@ -102,7 +108,7 @@ class Servicio : MediaSessionService() {
                 principal.post {
                     ocupado = false
                     if (sesion == null || player.currentMediaItem?.mezcla != true) return@post
-                    player.addMediaItems(mas.map { it.cancion.aItem(mezcla = true) })
+                    player.addMediaItems(mas.map { it.cancion.aItem(mezcla = true).conCruce() })
                     if (player.currentMediaItemIndex > 100) player.removeMediaItems(0, player.currentMediaItemIndex - 50)
                 }
             }
@@ -124,10 +130,10 @@ class Servicio : MediaSessionService() {
 
         // El archivo no viaja con la canción entre la pantalla y el servicio: hay que volver a ponerlo.
         override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: List<MediaItem>): ListenableFuture<List<MediaItem>> =
-            Futures.immediateFuture(items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() })
+            Futures.immediateFuture(items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build().conCruce() })
 
         override fun onPlaybackResumption(s: MediaSession, c: MediaSession.ControllerInfo): ListenableFuture<MediaItemsWithStartPosition> =
-            leerCola(this@Servicio)?.let { Futures.immediateFuture(it) } ?: Futures.immediateFailedFuture(UnsupportedOperationException())
+            leerCola(this@Servicio)?.let { Futures.immediateFuture(MediaItemsWithStartPosition(it.mediaItems.map { i -> i.conCruce() }, it.startIndex, it.startPositionMs)) } ?: Futures.immediateFailedFuture(UnsupportedOperationException())
     }
 
     private fun guardarCola(p: Player, todo: Boolean) {
@@ -138,6 +144,75 @@ class Servicio : MediaSessionService() {
         }
         prefs.putInt("indice", p.currentMediaItemIndex).putLong("posicion", p.currentPosition).apply()
     }
+}
+
+/** Tiene listo lo que el sonido necesita de cada canción: qué tan duro suena y el final para mezclar. */
+@OptIn(UnstableApi::class)
+class Tecnico(
+    private val ctx: Context, private val player: ExoPlayer, private val barajador: Barajador, private val memoria: Memoria,
+    private val medir: (Uri, Long) -> Float? = { u, d -> medir(ctx, u, d) }, private val leerCola: (Uri, Long, Int) -> Cola? = { u, c, s -> leerCola(ctx, u, c, s) },
+) : Player.Listener {
+    private val principal = Handler(Looper.getMainLooper())
+    private val taller = Executors.newSingleThreadExecutor { r -> Thread(r, "taller").apply { priority = Thread.MIN_PRIORITY } }
+    private val volumenes = ConcurrentHashMap<String, Float>()
+    private val imposibles = ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var turno = 0
+
+    init {
+        taller.execute { volumenes.putAll(memoria.volumenes()); principal.post(::empujar) }
+        Mesa.cola = null
+        Mesa.alCambiar = { antes -> if (antes.cruce != Mesa.sonido.cruce) cambiarCruce(); empujar(); if (antes.cruce != Mesa.sonido.cruce || antes.parejo != Mesa.sonido.parejo) alistar() }
+    }
+
+    override fun onMediaItemTransition(item: MediaItem?, razon: Int) { Mesa.cola = null; empujar(); Mesa.vuelta++; alistar() }
+    override fun onTimelineChanged(t: Timeline, razon: Int) { if (razon == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) { empujar(); alistar() } }
+    override fun onShuffleModeEnabledChanged(si: Boolean) = empujar()
+    override fun onRepeatModeChanged(modo: Int) = empujar()
+
+    private fun siguiente() = (if (player.repeatMode == Player.REPEAT_MODE_ONE) player.currentMediaItemIndex else player.nextMediaItemIndex).takeIf { it in 0 until player.mediaItemCount }?.let(player::getMediaItemAt)
+    private fun fuerza(i: MediaItem?) = if (i == null || i.voz || !Mesa.sonido.parejo) 1f else fuerzaPara(volumenes[i.clave])
+    private fun empujar() { Mesa.fuerza = fuerza(player.currentMediaItem); Mesa.fuerzaSiguiente = fuerza(siguiente()) }
+
+    private fun alistar() {
+        val este = ++turno
+        val actual = player.currentMediaItem ?: return
+        val s = Mesa.sonido
+        val uri = actual.localConfiguration?.uri ?: return
+        val corte = actual.clippingConfiguration.endPositionMs
+        if (s.cruce > 0 && corte != C.TIME_END_OF_SOURCE && Mesa.cola == null) taller.execute {
+            if (este != turno) return@execute
+            // Un segundo de más: la duración que dice el teléfono no siempre es exacta.
+            val cola = leerCola(uri, corte, s.cruce + 1)
+            if (cola == null) Mesa.sinCola += actual.mediaId
+            principal.post { if (player.currentMediaItem?.mediaId == actual.mediaId && Mesa.sonido.cruce == s.cruce) Mesa.cola = cola }
+        }
+        if (s.parejo) listOfNotNull(actual, siguiente()).filter { !it.voz && !volumenes.containsKey(it.clave) && it.clave !in imposibles }.forEach { i ->
+            taller.execute {
+                if (este != turno || volumenes.containsKey(i.clave)) return@execute
+                val v = medir(i.localConfiguration?.uri ?: return@execute, i.duracion)
+                if (v == null) imposibles += i.clave else { volumenes[i.clave] = v; memoria.guardarVolumen(i.clave, v) }
+                principal.post(::empujar)
+            }
+        }
+    }
+
+    /** La que suena no se toca, para no interrumpirla: el cambio se oye desde la siguiente. */
+    private fun cambiarCruce() {
+        val n = player.mediaItemCount; val i = player.currentMediaItemIndex
+        if (n < 2) return
+        barajador.sinRevolver {
+            fun tramo(a: Int, z: Int) { if (a < z) player.replaceMediaItems(a, z, (a until z).map { player.getMediaItemAt(it).conCruce() }) }
+            tramo(i + 1, n); tramo(0, i)
+        }
+    }
+
+    fun cerrar() { turno++; Mesa.alCambiar = null; Mesa.cola = null; Mesa.fuerza = 1f; Mesa.fuerzaSiguiente = 1f; taller.shutdown() }
+}
+
+/** Para mezclar, la canción se corta unos segundos antes: ese final suena encima de la siguiente. */
+fun MediaItem.conCruce(segundos: Int = Mesa.sonido.cruce): MediaItem {
+    val fin = if (segundos > 0 && !voz && duracion >= 45_000 && mediaId !in Mesa.sinCola) duracion - segundos * 1000L else C.TIME_END_OF_SOURCE
+    return if (clippingConfiguration.endPositionMs == fin) this else buildUpon().setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(fin).build()).build()
 }
 
 const val DORMIR = "dormir"
@@ -185,7 +260,7 @@ class Dormilon(private val player: ExoPlayer, private val avisar: (Long) -> Unit
     override fun onPlaybackStateChanged(estado: Int) { if (estado == Player.STATE_ENDED) poner(0, false) }
 }
 
-fun recomendador(ctx: Context, memoria: Memoria, canciones: List<Cancion> = leerBiblioteca(ctx)): Recomendador {
+fun recomendador(ctx: Context, memoria: Memoria, canciones: List<Cancion> = carpetasOcultas(ctx).let { o -> leerBiblioteca(ctx).filter { it.carpeta !in o } }): Recomendador {
     val ahora = System.currentTimeMillis()
     return Recomendador(canciones, memoria.escuchas(ahora - 400 * DIA), memoria.favoritas(), memoria.vetadas(), ahora)
 }
@@ -194,13 +269,28 @@ fun recomendador(ctx: Context, memoria: Memoria, canciones: List<Cancion> = leer
 @OptIn(UnstableApi::class)
 class Barajador(private val player: ExoPlayer, private val ultimas: Map<String, Long>) : Player.Listener {
     private var orden = emptyList<Any>()
+    private var callado = false
+
+    private fun uids() = player.currentTimeline.let { t -> val v = Timeline.Window(); (0 until t.windowCount).map { t.getWindow(it, v).uid } }
+
+    /** Para cambiar los mismos puestos por dentro sin que se revuelva el aleatorio. */
+    fun sinRevolver(accion: () -> Unit) {
+        val puestos = uids().withIndex().associate { it.value to it.index }
+        val indices = orden.mapNotNull { puestos[it] }
+        callado = true
+        try { accion() } finally { callado = false }
+        if (!player.shuffleModeEnabled || indices.size != player.mediaItemCount) return
+        val nuevas = uids()
+        orden = indices.map { nuevas[it] }
+        player.setShuffleOrder(DefaultShuffleOrder(indices.toIntArray(), System.nanoTime()))
+    }
 
     override fun onShuffleModeEnabledChanged(si: Boolean) { orden = emptyList(); ordenar() }
     override fun onTimelineChanged(t: Timeline, razon: Int) { if (razon == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) ordenar() }
 
     private fun ordenar() {
         val t = player.currentTimeline
-        if (!player.shuffleModeEnabled || t.isEmpty) return
+        if (callado || !player.shuffleModeEnabled || t.isEmpty) return
         val v = Timeline.Window()
         val cola = (0 until t.windowCount).map { t.getWindow(it, v).uid }
         val puesto = cola.withIndex().associate { it.value to it.index }

@@ -13,7 +13,7 @@ data class Lista(val id: Long, val nombre: String, val claves: List<String>)
 data class Resumen(val escuchas: Int, val tiempo: Long, val saltos: Int, val masEscuchadas: List<Pair<String, Int>>, val recientes: List<String>)
 
 /** Todo lo que la app recuerda: escuchas, favoritas y listas. Vive solo en este teléfono. */
-class Memoria(ctx: Context, nombre: String? = "memoria.db") : SQLiteOpenHelper(ctx, nombre, null, 2) {
+class Memoria(ctx: Context, nombre: String? = "memoria.db") : SQLiteOpenHelper(ctx, nombre, null, 3) {
     /** Sube con cada cambio para que las pantallas se refresquen. */
     val version = MutableStateFlow(0)
 
@@ -26,11 +26,32 @@ class Memoria(ctx: Context, nombre: String? = "memoria.db") : SQLiteOpenHelper(c
         db.execSQL("CREATE TABLE lista(id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL)")
         db.execSQL("CREATE TABLE en_lista(lista INTEGER NOT NULL REFERENCES lista(id) ON DELETE CASCADE, clave TEXT NOT NULL, puesto INTEGER PRIMARY KEY AUTOINCREMENT, UNIQUE(lista, clave))")
         crearVetada(db)
+        crearVolumen(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, antes: Int, despues: Int) { if (antes < 2) crearVetada(db) }
+    override fun onUpgrade(db: SQLiteDatabase, antes: Int, despues: Int) { if (antes < 2) crearVetada(db); if (antes < 3) crearVolumen(db) }
 
     private fun crearVetada(db: SQLiteDatabase) = db.execSQL("CREATE TABLE vetada(clave TEXT PRIMARY KEY, cuando INTEGER NOT NULL)")
+
+    /** Lo duro que suena cada canción, en LUFS. Se vuelve a medir si hace falta: no va en la copia. */
+    private fun crearVolumen(db: SQLiteDatabase) = db.execSQL("CREATE TABLE volumen(clave TEXT PRIMARY KEY, lufs REAL NOT NULL)")
+
+    fun volumenes(): Map<String, Float> = readableDatabase.rawQuery("SELECT clave, lufs FROM volumen", null).use { f -> buildMap { while (f.moveToNext()) put(f.getString(0), f.getFloat(1)) } }
+
+    fun guardarVolumen(clave: String, lufs: Float) { writableDatabase.insertWithOnConflict("volumen", null, ContentValues().apply { put("clave", clave); put("lufs", lufs) }, CONFLICT_REPLACE) }
+
+    /** La canción cambió de nombre, o se queda otra copia: lo aprendido pasa completo a la clave nueva. */
+    fun renombrar(cambios: List<Pair<String, String>>) = todas {
+        cambios.filter { it.first != it.second }.forEach { (vieja, nueva) ->
+            val v = arrayOf(nueva, vieja)
+            writableDatabase.execSQL("UPDATE escucha SET clave=? WHERE clave=?", v)
+            writableDatabase.execSQL("UPDATE escucha SET anterior=? WHERE anterior=?", v)
+            for (t in listOf("favorita", "vetada", "en_lista", "volumen")) {
+                writableDatabase.execSQL("UPDATE OR IGNORE $t SET clave=? WHERE clave=?", v)
+                writableDatabase.delete(t, "clave=?", arrayOf(vieja)) // ya estaba la nueva
+            }
+        }
+    }
 
     private fun cambio() = version.update { it + 1 }
 

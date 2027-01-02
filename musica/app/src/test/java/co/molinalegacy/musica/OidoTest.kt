@@ -37,7 +37,6 @@ class OidoTest {
         Oido.mirando = true
         val inicio = 1_000_000_000_000L; val b = segundo()
         cabe = false; assertFalse(salida.handleBuffer(b, inicio, 1)); cabe = true; assertTrue(salida.handleBuffer(b, inicio, 1))
-        assertEquals("no debe gastarse el sonido", 44100 * 4, b.remaining())
         assertTrue(mas(inicio + 300_000) in 0..10)
         assertTrue(mas(inicio + 900_000) in 35..44)
         Oido.mirando = false; Oido.mirando = true

@@ -49,6 +49,7 @@ import java.io.File
 class Ajustes(
     val gusto: Gusto = Gusto(), val aplicar: (Gusto) -> Unit = {}, val pedirFoto: () -> Unit = {},
     val fotoNueva: String? = null, val fotoTomada: () -> Unit = {},
+    val sonido: Sonido = Sonido(), val ponerSonido: (Sonido) -> Unit = {}, val taller: Taller = Taller(),
 )
 
 /** Qué tan claras son las partes más claras de la imagen, de 0 a 1. */
@@ -136,7 +137,7 @@ fun AMiManera(a: Ajustes, muestra: Cancion?, avisar: (String) -> Unit, volver: (
 }
 
 @Composable
-private fun Seccion(t: String) = Text(t, Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp, end = 20.dp), Color.White, style = MaterialTheme.typography.titleMedium)
+fun Seccion(t: String) = Text(t, Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp, end = 20.dp), Color.White, style = MaterialTheme.typography.titleMedium)
 
 @Composable
 fun Opciones(nombres: List<String>, cual: Int, elegir: (Int) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
@@ -146,13 +147,13 @@ fun Opciones(nombres: List<String>, cual: Int, elegir: (Int) -> Unit) = Row(Modi
 }
 
 @Composable
-private fun Deslizador(que: String, valor: Float, cambiar: (Float) -> Unit) = Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+fun Deslizador(que: String, valor: Float, cambiar: (Float) -> Unit) = Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(que, Modifier.width(104.dp), Color.White, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
     Slider(valor, cambiar, Modifier.weight(1f).semantics { contentDescription = que })
 }
 
 @Composable
-private fun Interruptor(que: String, si: Boolean, cambiar: (Boolean) -> Unit) = Row(
+fun Interruptor(que: String, si: Boolean, cambiar: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().toggleable(si, role = Role.Switch, onValueChange = cambiar).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(que, Modifier.weight(1f), Color.White, style = MaterialTheme.typography.bodyLarge)

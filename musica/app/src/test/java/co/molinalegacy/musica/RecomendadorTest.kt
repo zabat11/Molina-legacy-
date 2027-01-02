@@ -109,6 +109,6 @@ class RecomendadorTest {
             db.execSQL("INSERT INTO escucha VALUES(1,'a',60000,200000,'COMPLETA',NULL,1)"); db.execSQL("INSERT INTO favorita VALUES('a',1)"); db.version = 1
         }
         val m = Memoria(ctx, "vieja.db")
-        assertEquals("a", m.escuchas().single().clave); assertEquals(listOf("a"), m.favoritas()); m.vetar("a", true); assertEquals(listOf("a"), m.vetadas())
+        assertEquals("a", m.escuchas().single().clave); assertEquals(listOf("a"), m.favoritas()); m.vetar("a", true); assertEquals(listOf("a"), m.vetadas()); m.guardarVolumen("a", -9f); assertEquals(mapOf("a" to -9f), m.volumenes())
     }
 }

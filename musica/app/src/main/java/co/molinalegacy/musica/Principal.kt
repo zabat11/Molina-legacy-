@@ -1,6 +1,7 @@
 package co.molinalegacy.musica
 
 import android.Manifest
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -14,7 +15,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -39,6 +42,12 @@ class Principal : ComponentActivity() {
     private val guardar = registerForActivityResult(CreateDocument("application/json")) { it?.let { u -> modelo.guardarCopia(u, avisar) } }
     private val recuperar = registerForActivityResult(OpenDocument()) { it?.let { u -> modelo.recuperarCopia(u, avisar) } }
 
+    private var respuesta: ((Boolean) -> Unit)? = null
+    private val cambio = registerForActivityResult(StartIntentSenderForResult()) { r -> respuesta?.invoke(r.resultCode == RESULT_OK); respuesta = null }
+
+    /** Android muestra qué archivos son y usted decide. */
+    private fun pedirCambio(p: PendingIntent, luego: (Boolean) -> Unit) { respuesta = luego; cambio.launch(IntentSenderRequest.Builder(p.intentSender).build()) }
+
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -46,7 +55,8 @@ class Principal : ComponentActivity() {
             Tema(modelo.gusto) {
                 if (!concedido) PedirPermiso { pedir.launch(permiso) }
                 else Pantallas(modelo.coleccion, modelo.recuerdos, modelo, modelo::editar, modelo.propuestas, modelo::vetar, { guardar.launch("Molina Music ${LocalDate.now()}.json") }, { recuperar.launch(arrayOf("*/*")) },
-                    Ajustes(modelo.gusto, modelo::aplicar, { foto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, modelo.fotoNueva) { modelo.fotoNueva = null })
+                    Ajustes(modelo.gusto, modelo::aplicar, { foto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, modelo.fotoNueva, { modelo.fotoNueva = null }, modelo.sonido, modelo::ajustarSonido,
+                        Taller(Build.VERSION.SDK_INT >= 30, modelo.ocupado, modelo.pendientes.size, { modelo.corregir(it, ::pedirCambio, avisar) }, { modelo.aLaPapelera(it, ::pedirCambio, avisar) }, modelo::ocultar) { modelo.rescatar(::pedirCambio, avisar) }))
             }
         }
     }

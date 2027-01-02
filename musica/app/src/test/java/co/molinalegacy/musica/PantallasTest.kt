@@ -38,7 +38,7 @@ class PantallasTest {
         cancion(5, "Una canción con un nombre larguísimo que no cabe en el renglón", "Orquesta Filarmónica del Barrio San José"), cancion(6, "Luz de enero", ARTISTA_DESCONOCIDO), cancion(7, "Bogotá 3 a. m.", "Marta Ruiz"),
         cancion(8, "Viento", "Los del Valle"), cancion(9, "Vas d · 2026-12-31", "ElevenLabs", voz = true),
     )
-    private val col = Coleccion(musica)
+    private var col = Coleccion(musica)
     private val hechos = mutableListOf<String>()
     private val mando = object : Mando {
         override var sonando by mutableStateOf(Sonando())
@@ -66,8 +66,10 @@ class PantallasTest {
     private val prop = Propuestas("Sábado en la noche", listOf(Sugerencia(musica[2], "La pone mucho en la noche"), Sugerencia(musica[7], "Suele ir después de «Camino a casa»"), Sugerencia(musica[3], "Hace 3 semanas no la oye"), Sugerencia(musica[5], "Casi no la ha oído")), listOf(Sugerencia(musica[3], "Hace 3 semanas no la oye")), 42)
     private var gusto by mutableStateOf(Gusto())
     private var fotoNueva by mutableStateOf<String?>(null)
+    private var sonido by mutableStateOf(Sonido())
+    private val taller = Taller(corregir = { l -> hechos += "corregir ${l.map { it.first.id to it.second }}" }, papelera = { l -> hechos += "papelera ${l.map { it.first.id to it.second.id }}" }, ocultar = { c, si -> hechos += "ocultar $c $si" })
     private fun abrir() = regla.setContent {
-        Tema(gusto) { Pantallas(col, rec, mando, editar, prop, { c, si -> editar { vetar(c.clave, si) } }, { hechos += "guardar" }, { hechos += "recuperar" }, Ajustes(gusto, { gusto = it }, { hechos += "foto" }, fotoNueva) { fotoNueva = null }) }
+        Tema(gusto) { Pantallas(col, rec, mando, editar, prop, { c, si -> editar { vetar(c.clave, si) } }, { hechos += "guardar" }, { hechos += "recuperar" }, Ajustes(gusto, { gusto = it }, { hechos += "foto" }, fotoNueva, { fotoNueva = null }, sonido, { sonido = it }, taller)) }
     }
     private fun tocar(t: String) { regla.onAllNodesWithText(t).onLast().performClick(); regla.waitForIdle() }
     private fun boton(t: String) { regla.onAllNodesWithContentDescription(t).onLast().performClick(); regla.waitForIdle() }
@@ -126,9 +128,29 @@ class PantallasTest {
 
     @Test fun temporizador() {
         mando.sonando = Sonando(musica[1], true)
-        abrir(); boton("Temporizador"); foto("16-dormir"); tocar("30 min"); assertEquals("dormir 30 true", hechos.last())
+        abrir(); boton("Más opciones"); tocar("Temporizador"); foto("16-dormir"); tocar("30 min"); assertEquals("dormir 30 true", hechos.last())
         boton("Temporizador"); regla.onNodeWithText("Faltan", substring = true).assertExists(); tocar("Quitar el temporizador"); assertEquals("dormir 0 false", hechos.last())
-        boton("Temporizador"); regla.onNode(hasSetTextAction()).performTextInput("25"); tocar("Poner"); assertEquals("dormir 25 true", hechos.last())
+        boton("Más opciones"); tocar("Temporizador"); regla.onNode(hasSetTextAction()).performTextInput("25"); tocar("Poner"); assertEquals("dormir 25 true", hechos.last())
+    }
+
+    @Test fun pantallaDeSonido() {
+        mando.sonando = Sonando(musica[1], true)
+        abrir(); regla.onAllNodesWithText("Café amargo").onLast().performClick(); regla.waitForIdle(); boton("Sonido"); foto("21-sonido")
+        tocar("Más bajos"); assertTrue(sonido.activo); assertEquals(preajustes[1].second, sonido.bandas); foto("22-sonido-bajos")
+        regla.onNodeWithContentDescription("1000 hercios", substring = true).performTouchInput { down(center); moveTo(topCenter); up() }; regla.waitForIdle()
+        assertEquals(12f, sonido.bandas[5]); assertEquals(6f, sonido.bandas[0])
+        regla.onNodeWithText("Volumen parejo").performScrollTo().performClick(); assertTrue(sonido.parejo)
+        regla.onNodeWithContentDescription("Paso suave").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(5f) }; assertEquals(5, sonido.cruce); regla.waitForIdle(); foto("23-sonido-abajo")
+    }
+
+    @Test fun ordenarLaMusica() {
+        val a = musica[1].copy(mp3 = true, escrito = "Sabana Norte - Café amargo (Video Oficial) [320kbps]", bytes = 4_800_000); val b = a.copy(id = 99, bytes = 3_200_000, carpeta = "Download", escrito = null)
+        col = Coleccion(musica - musica[1] + a + b + cancion(50, "Nota de voz").copy(carpeta = "WhatsApp Audio"), setOf("WhatsApp Audio"))
+        abrir(); regla.onNodeWithText("Nota de voz").assertDoesNotExist()
+        boton("Más opciones"); foto("24-menu"); tocar("Ordenar mi música"); foto("25-ordenar")
+        tocar("Nombres por corregir"); foto("26-nombres"); tocar("Corregir 1 canción"); assertEquals("corregir [(2, Nombre(titulo=Café amargo, artista=Sabana Norte, album=null))]", hechos.last()); boton("Volver")
+        tocar("Canciones repetidas"); foto("27-repetidas"); tocar("Mandar 1 a la papelera"); tocar("Sí, a la papelera"); assertEquals("papelera [(99, 2)]", hechos.last()); boton("Volver")
+        tocar("Carpetas ocultas"); foto("28-ocultas"); tocar("WhatsApp Audio"); assertEquals("ocultar WhatsApp Audio false", hechos.last())
     }
 
     @Test fun variasCanciones() {

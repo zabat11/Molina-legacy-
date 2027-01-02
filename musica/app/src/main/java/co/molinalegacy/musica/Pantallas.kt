@@ -53,6 +53,7 @@ private enum class Tipo(val nombre: String) {
     INICIO("Molina Music"), CANCIONES("Canciones"), ALBUMES("Álbumes"), ARTISTAS("Artistas"), CARPETAS("Carpetas"), GENEROS("Géneros"), MEMORIA("Mi memoria"),
     BUSCAR("Buscar"), ALBUM(""), ARTISTA(""), CARPETA(""), GENERO(""), LISTA(""),
     FAVORITAS("Favoritas"), NUEVAS("Añadidas recientemente"), RECIENTES("Reproducidas recientemente"), MAS("Más reproducidas"), VOCES("Audios de voz"), HACE_RATO("Hace rato no la oye"), VETADAS("No sugeridas"), A_MI_MANERA("A mi manera"),
+    SONIDO("Sonido"), ORDENAR("Ordenar mi música"), NOMBRES("Nombres por corregir"), REPETIDAS("Canciones repetidas"), OCULTAR("Carpetas ocultas"),
 }
 
 private data class Lugar(val tipo: Tipo, val cual: String = "")
@@ -81,6 +82,7 @@ fun Pantallas(
     var verCola by rememberSaveable { mutableStateOf(false) }
     var opciones by remember { mutableStateOf<Pair<Cancion, Long?>?>(null) }
     var dormir by rememberSaveable { mutableStateOf(false) }
+    var corregir by remember { mutableStateOf<Cancion?>(null) }
     val avisos = remember { SnackbarHostState() }
     val alcance = rememberCoroutineScope()
     val avisar: (String) -> Unit = { alcance.launch { avisos.currentSnackbarData?.dismiss(); avisos.showSnackbar(it) } }
@@ -101,13 +103,14 @@ fun Pantallas(
             mando.sonando.cancion?.let { MiniReproductor(it, mando, { grande = true }) { verCola = true } } ?: Spacer(Modifier.navigationBarsPadding())
         }
         AnimatedVisibility(grande && mando.sonando.cancion != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            mando.sonando.cancion?.let { c -> ReproductorGrande(c, c.clave in favoritas, mando, { grande = false }, { verCola = true }, { corazon(c) }, { opciones = c to null }, ajustes.aplicar) { dormir = true } }
+            mando.sonando.cancion?.let { c -> ReproductorGrande(c, c.clave in favoritas, mando, { grande = false }, { verCola = true }, { corazon(c) }, { opciones = c to null }, ajustes.aplicar, { grande = false; if (ruta.last().tipo != Tipo.SONIDO) ruta = ruta + Lugar(Tipo.SONIDO) }) { dormir = true } }
         }
     }
+    corregir?.let { c -> CorregirNombre(c, { corregir = null }) { ajustes.taller.corregir(listOf(c to it)) } }
     if (dormir) HojaDormir(mando, avisar) { dormir = false }
     if (verCola && col != null) HojaCola(col, mando) { verCola = false }
     opciones?.let { (c, lista) ->
-        HojaOpciones(c, lista, c.clave in favoritas, c.clave in rec.vetadas, rec.listas, mando, editar, { corazon(c) }, { vetar(c, it) }, avisar, {
+        HojaOpciones(c, lista, c.clave in favoritas, c.clave in rec.vetadas, rec.listas, mando, editar, { corazon(c) }, { vetar(c, it) }, avisar, if (ajustes.taller.puede && c.mp3) ({ corregir = c }) else null, {
             grande = false; ruta = ruta + Lugar(Tipo.ARTISTA, c.artista)
         }) { opciones = null }
     }
@@ -123,6 +126,11 @@ private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, prop: Propue
             Tipo.A_MI_MANERA -> AMiManera(ajustes, mando.sonando.cancion ?: prop.ahora.firstOrNull()?.cancion ?: col.musica.firstOrNull(), avisar, volver)
             Tipo.BUSCAR -> Buscar(col, mando, volver, opciones)
             Tipo.MEMORIA -> MiMemoria(col, rec, mando, volver, opciones, { abrir(Lugar(Tipo.VETADAS)) }, guardarCopia, recuperarCopia)
+            Tipo.SONIDO -> PantallaSonido(ajustes.sonido, ajustes.ponerSonido, volver)
+            Tipo.ORDENAR -> PantallaOrdenar(col, ajustes.taller, volver, { abrir(Lugar(Tipo.NOMBRES)) }, { abrir(Lugar(Tipo.REPETIDAS)) }) { abrir(Lugar(Tipo.OCULTAR)) }
+            Tipo.NOMBRES -> PantallaNombres(col, ajustes.taller, volver)
+            Tipo.REPETIDAS -> PantallaRepetidas(col, ajustes.taller, volver)
+            Tipo.OCULTAR -> PantallaOcultar(col, ajustes.taller, volver)
             Tipo.ALBUMES -> Grupos(lugar, col.albumes, Icons.Filled.Album, volver) { abrir(Lugar(Tipo.ALBUM, it)) }
             Tipo.ARTISTAS -> Grupos(lugar, col.artistas, Icons.Filled.Person, volver) { abrir(Lugar(Tipo.ARTISTA, it)) }
             Tipo.CARPETAS -> Grupos(lugar, col.carpetas, Icons.Filled.Folder, volver) { abrir(Lugar(Tipo.CARPETA, it)) }
@@ -161,7 +169,7 @@ private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, prop: Propue
     }
 }
 
-private fun nombreCarpeta(ruta: String) = ruta.substringAfterLast('/').ifEmpty { "Memoria del teléfono" }
+fun nombreCarpeta(ruta: String) = ruta.substringAfterLast('/').ifEmpty { "Memoria del teléfono" }
 
 @Composable
 fun Barra(titulo: String, volver: (() -> Unit)? = null, acciones: @Composable RowScope.() -> Unit = {}) =
@@ -215,9 +223,19 @@ private fun Inicio(col: Coleccion, rec: Recuerdos, prop: Propuestas, mando: Mand
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
             item {
                 Barra("Molina Music") {
-                    Boton(Icons.Filled.Bedtime, "Temporizador", if (mando.sonando.dormir != 0L) AcentoClaro else Color.White, alTocar = dormir)
+                    if (mando.sonando.dormir != 0L) Boton(Icons.Filled.Bedtime, "Temporizador", AcentoClaro, alTocar = dormir)
                     Boton(Icons.Filled.Palette, "A mi manera") { abrir(Lugar(Tipo.A_MI_MANERA)) }
                     Boton(Icons.Filled.Search, "Buscar") { abrir(Lugar(Tipo.BUSCAR)) }
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        @Composable fun opcion(t: String, i: ImageVector, que: () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; que() }, leadingIcon = { Icon(i, null, tint = AcentoClaro) })
+                        Boton(Icons.Filled.MoreVert, "Más opciones") { menu = true }
+                        DropdownMenu(menu, { menu = false }) {
+                            opcion("Sonido", Icons.Filled.Equalizer) { abrir(Lugar(Tipo.SONIDO)) }
+                            opcion("Temporizador", Icons.Filled.Bedtime, dormir)
+                            opcion("Ordenar mi música", Icons.Filled.CleaningServices) { abrir(Lugar(Tipo.ORDENAR)) }
+                        }
+                    }
                 }
             }
             g.visibles(Grupo.INICIO).forEach { bloque ->
@@ -282,7 +300,7 @@ private fun ParaUsted(prop: Propuestas, mando: Mando, opciones: (Cancion) -> Uni
 }
 
 @Composable
-private fun Renglon(icono: ImageVector, titulo: String, detalle: String, alTocar: () -> Unit) = Column(Modifier.clickable(onClick = alTocar)) {
+fun Renglon(icono: ImageVector, titulo: String, detalle: String, alTocar: () -> Unit) = Column(Modifier.clickable(onClick = alTocar)) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icono, null, Modifier.size(30.dp), Color.White)
         Column(Modifier.padding(start = 20.dp)) {

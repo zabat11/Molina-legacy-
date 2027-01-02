@@ -16,7 +16,13 @@ data class Cancion(
     val genero: String = GENERO_DESCONOCIDO,
     /** Audio de voz generado, no música: va aparte y la app no aprende de él. */
     val voz: Boolean = false,
+    val bytes: Long = 0,
+    val mp3: Boolean = false,
+    /** Cómo está escrito dentro del archivo, cuando la app lo muestra mejor. */
+    val escrito: String? = null,
 ) {
+    /** Kilobits por segundo, más o menos. */
+    val calidad get() = if (duracion > 0) (bytes * 8 / duracion).toInt() else 0
     /** Identifica la canción aunque el archivo cambie de carpeta; el id de Android cambia. */
     val clave = "${sinTildes(titulo)}|${sinTildes(artista)}|${duracion / 1000}"
     val buscable = sinTildes("$titulo $artista $album")
