@@ -6,10 +6,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,7 +42,7 @@ import kotlinx.coroutines.launch
 private enum class Tipo(val nombre: String) {
     INICIO("Molina Music"), CANCIONES("Canciones"), ALBUMES("Álbumes"), ARTISTAS("Artistas"), CARPETAS("Carpetas"), GENEROS("Géneros"), MEMORIA("Mi memoria"),
     BUSCAR("Buscar"), ALBUM(""), ARTISTA(""), CARPETA(""), GENERO(""), LISTA(""),
-    FAVORITAS("Favoritas"), NUEVAS("Añadidas recientemente"), RECIENTES("Reproducidas recientemente"), MAS("Más reproducidas"), VOCES("Audios de voz"),
+    FAVORITAS("Favoritas"), NUEVAS("Añadidas recientemente"), RECIENTES("Reproducidas recientemente"), MAS("Más reproducidas"), VOCES("Audios de voz"), HACE_RATO("Hace rato no la oye"), VETADAS("No sugeridas"),
 }
 
 private data class Lugar(val tipo: Tipo, val cual: String = "")
@@ -59,7 +62,10 @@ fun PedirPermiso(pedir: () -> Unit) = Box(Modifier.fillMaxSize().background(Colo
 }
 
 @Composable
-fun Pantallas(col: Coleccion?, rec: Recuerdos, mando: Mando, editar: Editar) {
+fun Pantallas(
+    col: Coleccion?, rec: Recuerdos, mando: Mando, editar: Editar, prop: Propuestas = Propuestas(),
+    vetar: (Cancion, Boolean) -> Unit = { _, _ -> }, guardarCopia: () -> Unit = {}, recuperarCopia: () -> Unit = {},
+) {
     var ruta by rememberSaveable(stateSaver = guardaRuta) { mutableStateOf(listOf(Lugar(Tipo.INICIO))) }
     var grande by rememberSaveable { mutableStateOf(false) }
     var verCola by rememberSaveable { mutableStateOf(false) }
@@ -78,7 +84,7 @@ fun Pantallas(col: Coleccion?, rec: Recuerdos, mando: Mando, editar: Editar) {
             Box(Modifier.weight(1f).statusBarsPadding()) {
                 Image(painterResource(R.drawable.lobo), null, Modifier.align(Alignment.Center).fillMaxWidth(.72f).widthIn(max = 420.dp), alpha = .55f) // tenue para que se lea la lista
                 if (col == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
-                else Contenido(ruta.last(), col, rec, mando, editar, { ruta = ruta + it }, volver, avisar) { c, lista -> opciones = c to lista }
+                else Contenido(ruta.last(), col, rec, prop, mando, editar, guardarCopia, recuperarCopia, { ruta = ruta + it }, volver, avisar) { c, lista -> opciones = c to lista }
                 SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter)) { Snackbar(it, containerColor = Color(0xFF25232C), contentColor = Color.White) }
             }
             mando.sonando.cancion?.let { MiniReproductor(it, mando, { grande = true }) { verCola = true } } ?: Spacer(Modifier.navigationBarsPadding())
@@ -89,20 +95,20 @@ fun Pantallas(col: Coleccion?, rec: Recuerdos, mando: Mando, editar: Editar) {
     }
     if (verCola && col != null) HojaCola(col, mando) { verCola = false }
     opciones?.let { (c, lista) ->
-        HojaOpciones(c, lista, c.clave in favoritas, rec.listas, mando, editar, { corazon(c) }, avisar, {
+        HojaOpciones(c, lista, c.clave in favoritas, c.clave in rec.vetadas, rec.listas, mando, editar, { corazon(c) }, { vetar(c, it) }, avisar, {
             grande = false; ruta = ruta + Lugar(Tipo.ARTISTA, c.artista)
         }) { opciones = null }
     }
 }
 
 @Composable
-private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, mando: Mando, editar: Editar, abrir: (Lugar) -> Unit, volver: () -> Unit, avisar: (String) -> Unit, opciones: (Cancion, Long?) -> Unit) {
+private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, prop: Propuestas, mando: Mando, editar: Editar, guardarCopia: () -> Unit, recuperarCopia: () -> Unit, abrir: (Lugar) -> Unit, volver: () -> Unit, avisar: (String) -> Unit, opciones: (Cancion, Long?) -> Unit) {
     fun grupo(g: List<Pair<String, List<Cancion>>>) = g.firstOrNull { it.first == lugar.cual }?.second.orEmpty()
     key(lugar) {
         when (lugar.tipo) {
-            Tipo.INICIO -> Inicio(col, rec, mando, editar, abrir)
+            Tipo.INICIO -> Inicio(col, rec, prop, mando, editar, abrir, opciones)
             Tipo.BUSCAR -> Buscar(col, mando, volver, opciones)
-            Tipo.MEMORIA -> MiMemoria(col, rec.resumen, mando, volver, opciones)
+            Tipo.MEMORIA -> MiMemoria(col, rec, mando, volver, opciones, { abrir(Lugar(Tipo.VETADAS)) }, guardarCopia, recuperarCopia)
             Tipo.ALBUMES -> Grupos(lugar, col.albumes, Icons.Filled.Album, volver) { abrir(Lugar(Tipo.ALBUM, it)) }
             Tipo.ARTISTAS -> Grupos(lugar, col.artistas, Icons.Filled.Person, volver) { abrir(Lugar(Tipo.ARTISTA, it)) }
             Tipo.CARPETAS -> Grupos(lugar, col.carpetas, Icons.Filled.Folder, volver) { abrir(Lugar(Tipo.CARPETA, it)) }
@@ -117,6 +123,11 @@ private fun Contenido(lugar: Lugar, col: Coleccion, rec: Recuerdos, mando: Mando
             Tipo.NUEVAS -> ListaCanciones(lugar.tipo.nombre, col.nuevas, mando, volver, opciones)
             Tipo.RECIENTES -> ListaCanciones(lugar.tipo.nombre, remember(col, rec) { col.de(rec.resumen.recientes) }, mando, volver, opciones, vacio = "Aquí quedará lo último que escuche.")
             Tipo.MAS -> ListaCanciones(lugar.tipo.nombre, remember(col, rec) { col.de(rec.resumen.masEscuchadas.map { it.first }) }, mando, volver, opciones, vacio = "Escuche música y aquí verá sus favoritas de verdad.")
+            Tipo.HACE_RATO -> {
+                val porque = remember(prop) { prop.haceRato.associate { it.cancion.id to it.porque } }
+                ListaCanciones(lugar.tipo.nombre, prop.haceRato.map { it.cancion }, mando, volver, opciones, detalle = { porque[it.id].orEmpty() }, vacio = "Aquí saldrán las que le gustan y lleva dos semanas o más sin poner. Apenas nos estamos conociendo.")
+            }
+            Tipo.VETADAS -> ListaCanciones(lugar.tipo.nombre, remember(col, rec) { col.de(rec.vetadas) }, mando, volver, opciones, vacio = "No hay canciones por fuera de las sugerencias.")
             Tipo.LISTA -> {
                 val l = rec.listas.firstOrNull { "${it.id}" == lugar.cual }
                 var renombrar by remember { mutableStateOf(false) }
@@ -159,7 +170,7 @@ private fun Mezclar(modifier: Modifier, canciones: List<Cancion>, mando: Mando) 
 ) { Icon(Icons.Filled.Shuffle, "Mezclar todo") }
 
 @Composable
-private fun Inicio(col: Coleccion, rec: Recuerdos, mando: Mando, editar: Editar, abrir: (Lugar) -> Unit) {
+private fun Inicio(col: Coleccion, rec: Recuerdos, prop: Propuestas, mando: Mando, editar: Editar, abrir: (Lugar) -> Unit, opciones: (Cancion, Long?) -> Unit) {
     var crear by remember { mutableStateOf(false) }
     val cuadros = listOf(
         Triple(Tipo.CANCIONES, Icons.Filled.MusicNote, col.musica.size), Triple(Tipo.ALBUMES, Icons.Filled.Album, col.albumes.size), Triple(Tipo.ARTISTAS, Icons.Filled.Person, col.artistas.size),
@@ -168,6 +179,7 @@ private fun Inicio(col: Coleccion, rec: Recuerdos, mando: Mando, editar: Editar,
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
             item { Barra("Molina Music") { Boton(Icons.Filled.Search, "Buscar") { abrir(Lugar(Tipo.BUSCAR)) } } }
+            if (prop.ahora.isNotEmpty()) item { ParaUsted(prop, mando) { opciones(it, null) } }
             items(2) { fila ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                     cuadros.drop(fila * 3).take(3).forEach { (tipo, icono, n) ->
@@ -186,6 +198,7 @@ private fun Inicio(col: Coleccion, rec: Recuerdos, mando: Mando, editar: Editar,
                 }
             }
             item { Renglon(Icons.Outlined.FavoriteBorder, "Favoritas", cuantas(col.de(rec.favoritas).size)) { abrir(Lugar(Tipo.FAVORITAS)) } }
+            item { Renglon(Icons.Outlined.HourglassEmpty, "Hace rato no la oye", cuantas(prop.haceRato.size)) { abrir(Lugar(Tipo.HACE_RATO)) } }
             item { Renglon(Icons.Outlined.MoreTime, "Añadidas recientemente", cuantas(col.nuevas.size)) { abrir(Lugar(Tipo.NUEVAS)) } }
             item { Renglon(Icons.Outlined.History, "Reproducidas recientemente", cuantas(col.de(rec.resumen.recientes).size)) { abrir(Lugar(Tipo.RECIENTES)) } }
             item { Renglon(Icons.Outlined.Star, "Más reproducidas", cuantas(col.de(rec.resumen.masEscuchadas.map { it.first }).size)) { abrir(Lugar(Tipo.MAS)) } }
@@ -195,6 +208,33 @@ private fun Inicio(col: Coleccion, rec: Recuerdos, mando: Mando, editar: Editar,
         if (col.musica.isNotEmpty()) Mezclar(Modifier.align(Alignment.BottomEnd), col.musica, mando)
     }
     if (crear) PedirNombre("Nueva lista", "", { crear = false }) { n -> editar { crearLista(n) } }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ParaUsted(prop: Propuestas, mando: Mando, opciones: (Cancion) -> Unit) = Column(Modifier.padding(bottom = 12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Para usted ahora", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text(if (prop.escuchadas < 20) "Apenas lo estoy conociendo: cada canción me enseña" else prop.momento, color = Gris, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+        }
+        Button({ mando.miMezcla() }, Modifier.padding(start = 12.dp), contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
+            Icon(Icons.Filled.AllInclusive, null, Modifier.size(20.dp))
+            Text("Mi mezcla", Modifier.padding(start = 8.dp))
+        }
+    }
+    LazyRow(Modifier.padding(top = 12.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        itemsIndexed(prop.ahora, { _, s -> s.cancion.id }) { i, s ->
+            val suena = s.cancion.id == mando.sonando.cancion?.id
+            Column(
+                Modifier.width(132.dp).combinedClickable(onLongClickLabel = "Opciones", onLongClick = { opciones(s.cancion) }) { mando.tocar(prop.ahora.map { it.cancion }, i, mezcla = true) },
+            ) {
+                Portada(s.cancion, Modifier.size(132.dp), lado = 320)
+                Text(s.cancion.titulo, Modifier.padding(top = 8.dp), if (suena) VioletaClaro else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                Text(s.porque, color = Gris, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
 }
 
 @Composable
@@ -253,7 +293,7 @@ fun FilaCancion(c: Cancion, detalle: String, suena: Boolean, opciones: (() -> Un
 private fun ListaCanciones(
     titulo: String, canciones: List<Cancion>, mando: Mando, volver: () -> Unit, opciones: (Cancion, Long?) -> Unit,
     ordenable: Boolean = false, buscar: (() -> Unit)? = null, mezcla: Boolean = true, vacio: String = "No hay canciones aquí.",
-    menu: (@Composable (() -> Unit) -> Unit)? = null,
+    detalle: (Cancion) -> String = { it.artista }, menu: (@Composable (() -> Unit) -> Unit)? = null,
 ) {
     var orden by rememberSaveable { mutableStateOf(Orden.TITULO) }
     var abierto by remember { mutableStateOf(false) }
@@ -281,7 +321,7 @@ private fun ListaCanciones(
         }
         if (lista.isEmpty()) Text(vacio, Modifier.fillMaxWidth().padding(40.dp), Gris, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         else Box(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), rollo, PaddingValues(bottom = 88.dp)) { renglones(lista, mando, if (mezcla) opciones else null) }
+            LazyColumn(Modifier.fillMaxSize(), rollo, PaddingValues(bottom = 88.dp)) { renglones(lista, mando, if (mezcla) opciones else null, detalle) }
             if (mezcla) Mezclar(Modifier.align(Alignment.BottomEnd), lista, mando)
         }
     }
@@ -308,7 +348,12 @@ private fun Buscar(col: Coleccion, mando: Mando, volver: () -> Unit, opciones: (
 }
 
 @Composable
-private fun MiMemoria(col: Coleccion, r: Resumen, mando: Mando, volver: () -> Unit, opciones: (Cancion, Long?) -> Unit) {
+private fun MiMemoria(
+    col: Coleccion, rec: Recuerdos, mando: Mando, volver: () -> Unit, opciones: (Cancion, Long?) -> Unit,
+    verVetadas: () -> Unit, guardarCopia: () -> Unit, recuperarCopia: () -> Unit,
+) {
+    val r = rec.resumen
+    var confirmar by remember { mutableStateOf(false) }
     val mas = remember(col, r) { r.masEscuchadas.mapNotNull { (k, n) -> col.clave(k)?.let { it to n } } }
     val veces = remember(mas) { mas.associate { (c, n) -> c.id to if (n == 1) "1 vez" else "$n veces" } }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -321,10 +366,22 @@ private fun MiMemoria(col: Coleccion, r: Resumen, mando: Mando, volver: () -> Un
                 Dato("${r.saltos}", "saltadas", Modifier.weight(1f))
             }
         }
-        item { Text("Una escucha cuenta desde los 30 segundos. Todo queda guardado solo en su teléfono.", Modifier.padding(horizontal = 20.dp), Gris, style = MaterialTheme.typography.bodyMedium) }
+        item { Text("Una escucha cuenta desde los 30 segundos. Todo queda en su teléfono, a menos que usted guarde una copia.", Modifier.padding(horizontal = 20.dp), Gris, style = MaterialTheme.typography.bodyMedium) }
+        item {
+            Column(Modifier.padding(top = 12.dp)) {
+                Renglon(Icons.Outlined.Save, "Guardar una copia", "Historial, favoritas y listas; la música no", guardarCopia)
+                Renglon(Icons.Outlined.Restore, "Recuperar una copia", "Se suma a lo que ya hay, sin borrar nada") { confirmar = true }
+                if (rec.vetadas.isNotEmpty()) Renglon(Icons.Outlined.Block, "No sugeridas", cuantas(col.de(rec.vetadas).size), verVetadas)
+            }
+        }
         item { Text(if (mas.isEmpty()) "Ponga música y la app empieza a aprender de usted." else "Lo que más escucha", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp, end = 20.dp), Color.White, style = MaterialTheme.typography.titleLarge) }
         renglones(mas.map { it.first }, mando, opciones) { "${veces[it.id]}  ·  ${it.artista}" }
     }
+    if (confirmar) AlertDialog(
+        { confirmar = false }, title = { Text("Recuperar una copia") }, text = { Text("Escoja el archivo «Molina Music» que guardó. Lo que ya tiene en este teléfono se conserva.") },
+        confirmButton = { TextButton({ confirmar = false; recuperarCopia() }) { Text("Escoger archivo", color = VioletaClaro) } },
+        dismissButton = { TextButton({ confirmar = false }) { Text("Cancelar", color = Gris) } },
+    )
 }
 
 @Composable

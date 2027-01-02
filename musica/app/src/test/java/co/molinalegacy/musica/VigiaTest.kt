@@ -47,6 +47,20 @@ class VigiaTest {
         assertEquals(Fin.COMPLETA, c.fin); assertEquals(items[1].clave, c.anterior)
     }
 
+    @Test fun `en aleatorio respeta la que se pide de siguiente`() {
+        player.addListener(Barajador(player, emptyMap()))
+        val items = (1..12).map { wav("s$it", 5) }
+        player.setMediaItems(items); player.shuffleModeEnabled = true; player.prepare()
+        TestPlayerRunHelper.runUntilPlaybackState(player, Player.STATE_READY)
+        fun orden(): List<String> = buildList { var i = player.currentTimeline.getFirstWindowIndex(true); while (i >= 0) { add(player.getMediaItemAt(i).clave); i = player.currentTimeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true) } }
+        val antes = orden(); assertEquals(12, antes.distinct().size); assertEquals(items[0].clave, antes.first())
+        val x = wav("x", 5); val z = wav("z", 5)
+        player.addMediaItem(1, x); player.addMediaItem(z); TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player)
+        assertEquals(listOf(antes[0], x.clave) + antes.drop(1) + z.clave, orden())
+        player.removeMediaItem(1); TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player)
+        assertEquals(antes + z.clave, orden())
+    }
+
     @Test fun `un archivo borrado no detiene la musica`() {
         val items = listOf(wav("a", 5), cancion(9, "perdida").copy(uri = Uri.fromFile(File(carpeta, "no.wav"))).aItem(), wav("c", 5))
         player.setMediaItems(items); player.prepare(); player.play()

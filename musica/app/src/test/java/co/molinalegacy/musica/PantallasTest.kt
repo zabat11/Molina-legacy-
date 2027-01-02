@@ -38,7 +38,8 @@ class PantallasTest {
     private val mando = object : Mando {
         override var sonando by mutableStateOf(Sonando())
         override val posicion = 120_000L
-        override fun tocar(canciones: List<Cancion>, desde: Int) { hechos += "tocar ${canciones[desde].id}"; sonando = Sonando(canciones[desde], true) }
+        override fun miMezcla() { hechos += "mezcla" }
+        override fun tocar(canciones: List<Cancion>, desde: Int, mezcla: Boolean) { hechos += "tocar ${canciones[desde].id}"; sonando = Sonando(canciones[desde], true) }
         override fun mezclar(canciones: List<Cancion>) { hechos += "mezclar ${canciones.size}" }
         override fun alternar() { sonando = sonando.copy(suena = !sonando.suena) }
         override fun siguiente() { hechos += "siguiente" }
@@ -54,15 +55,17 @@ class PantallasTest {
     }
     private val memoria = Memoria(androidx.test.core.app.ApplicationProvider.getApplicationContext(), null)
     private var rec by mutableStateOf(Recuerdos())
-    private val editar: Editar = { it(memoria); rec = Recuerdos(memoria.favoritas(), memoria.listas(), memoria.resumen()) }
+    private val editar: Editar = { it(memoria); rec = Recuerdos(memoria.favoritas(), memoria.listas(), memoria.vetadas(), memoria.resumen()) }
 
-    private fun abrir() = regla.setContent { Tema { Pantallas(col, rec, mando, editar) } }
+    private val prop = Propuestas("Sábado en la noche", listOf(Sugerencia(musica[2], "La pone mucho en la noche"), Sugerencia(musica[7], "Suele ir después de «Camino a casa»"), Sugerencia(musica[3], "Hace 3 semanas no la oye"), Sugerencia(musica[5], "Casi no la ha oído")), listOf(Sugerencia(musica[3], "Hace 3 semanas no la oye")), 42)
+    private fun abrir() = regla.setContent { Tema { Pantallas(col, rec, mando, editar, prop, { c, si -> editar { vetar(c.clave, si) } }, { hechos += "guardar" }) { hechos += "recuperar" } } }
     private fun tocar(t: String) { regla.onAllNodesWithText(t).onLast().performClick(); regla.waitForIdle() }
     private fun boton(t: String) { regla.onAllNodesWithContentDescription(t).onLast().performClick(); regla.waitForIdle() }
 
     @Test fun recorrido() {
         editar { marcarFavorita(musica[0].clave, true); crearLista("Para trabajar"); guardar(Escucha(1, musica[1].clave, 190_000, 200_000, Fin.COMPLETA, null)); guardar(Escucha(2, musica[1].clave, 190_000, 200_000, Fin.COMPLETA, null)); guardar(Escucha(3, musica[3].clave, 90_000, 200_000, Fin.SALTO, null)) }
         abrir(); foto("1-inicio")
+        tocar("Mi mezcla"); assertEquals("mezcla", hechos.last())
         tocar("Canciones"); foto("2-canciones")
         regla.onNodeWithText("Vas d · 2026-12-31").assertDoesNotExist()
         tocar("Café amargo"); assertEquals("tocar 2", hechos.last())
@@ -71,9 +74,10 @@ class PantallasTest {
         boton("Marcar favorita"); assertTrue(musica[1].clave in rec.favoritas)
         boton("Ver la cola"); foto("4-cola"); tocar("Camino a casa"); assertEquals("cola 1", hechos.last())
         boton("Opciones"); foto("5-opciones")
+        tocar("No me la sugiera"); assertEquals(listOf(musica[1].clave), rec.vetadas); boton("Opciones")
         tocar("Agregar a una lista"); tocar("Para trabajar"); assertEquals(listOf(musica[1].clave), rec.listas.single().claves)
         boton("Cerrar"); boton("Volver")
-        tocar("Mi memoria"); regla.onNodeWithText("2 veces  ·  Sabana Norte").assertExists(); foto("6-memoria"); boton("Volver")
+        tocar("Mi memoria"); regla.onNodeWithText("2 veces  ·  Sabana Norte").assertExists(); foto("6-memoria"); tocar("Guardar una copia"); assertEquals("guardar", hechos.last()); tocar("Recuperar una copia"); tocar("Escoger archivo"); assertEquals("recuperar", hechos.last()); boton("Volver")
         tocar("Artistas"); foto("7-artistas"); tocar("Marta Ruiz"); regla.onNodeWithText("Ladera").assertExists(); boton("Volver"); boton("Volver")
         boton("Buscar"); regla.onNode(hasSetTextAction()).performTextInput("rio valle"); regla.waitForIdle(); regla.onNodeWithText("Noche de río").assertExists(); foto("8-buscar")
     }

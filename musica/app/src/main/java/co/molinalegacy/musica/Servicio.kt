@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -12,8 +14,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.MediaSessionService
@@ -21,6 +25,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /** Mantiene la música sonando con la pantalla apagada y los controles en la notificación y los audífonos. */
@@ -29,6 +34,8 @@ class Servicio : MediaSessionService() {
     private var sesion: MediaSession? = null
     private val disco = Executors.newSingleThreadExecutor()
     private lateinit var vigia: Vigia
+    /** Cuándo sonó por última vez cada canción, para el aleatorio. */
+    private val ultimas = ConcurrentHashMap<String, Long>()
 
     override fun onCreate() {
         super.onCreate()
@@ -38,8 +45,14 @@ class Servicio : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         val memoria = Memoria.de(this)
-        vigia = Vigia(player, Contador(System::currentTimeMillis) { e -> disco.execute { memoria.guardar(e) } })
+        vigia = Vigia(player, Contador(System::currentTimeMillis) { e ->
+            ultimas[e.clave] = e.inicio
+            disco.execute { memoria.guardar(e) }
+        })
         player.addListener(vigia)
+        player.addListener(Barajador(player, ultimas))
+        player.addListener(Mezclador(player, memoria))
+        disco.execute { memoria.escuchas(System.currentTimeMillis() - 7 * DIA).forEach { ultimas.merge(it.clave, it.inicio, ::maxOf) } }
         leerCola(this)?.let {
             player.setMediaItems(it.mediaItems, it.startIndex, it.startPositionMs)
             player.prepare()
@@ -67,6 +80,28 @@ class Servicio : MediaSessionService() {
         super.onDestroy()
     }
 
+    /** «Mi mezcla» no se acaba: cuando quedan pocas, agrega más según lo que usted acaba de oír o saltar. */
+    private inner class Mezclador(private val player: ExoPlayer, private val memoria: Memoria) : Player.Listener {
+        private val principal = Handler(Looper.getMainLooper())
+        private var ocupado = false
+
+        override fun onEvents(p: Player, e: Player.Events) {
+            if (!e.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) return
+            if (ocupado || !player.isPlaying || player.currentMediaItem?.mezcla != true || player.mediaItemCount - player.currentMediaItemIndex > 5) return
+            ocupado = true
+            val cola = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).clave }
+            disco.execute {
+                val mas = runCatching { recomendador(this@Servicio, memoria).mezcla(15, cola.last(), cola) }.getOrDefault(emptyList())
+                principal.post {
+                    ocupado = false
+                    if (sesion == null || player.currentMediaItem?.mezcla != true) return@post
+                    player.addMediaItems(mas.map { it.cancion.aItem(mezcla = true) })
+                    if (player.currentMediaItemIndex > 100) player.removeMediaItems(0, player.currentMediaItemIndex - 50)
+                }
+            }
+        }
+    }
+
     private inner class Respuestas : MediaSession.Callback {
         // El archivo no viaja con la canción entre la pantalla y el servicio: hay que volver a ponerlo.
         override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: List<MediaItem>): ListenableFuture<List<MediaItem>> =
@@ -83,6 +118,41 @@ class Servicio : MediaSessionService() {
             disco.execute { getSharedPreferences(COLA, Context.MODE_PRIVATE).edit().putString("items", aTexto(items)).apply() }
         }
         prefs.putInt("indice", p.currentMediaItemIndex).putLong("posicion", p.currentPosition).apply()
+    }
+}
+
+fun recomendador(ctx: Context, memoria: Memoria, canciones: List<Cancion> = leerBiblioteca(ctx)): Recomendador {
+    val ahora = System.currentTimeMillis()
+    return Recomendador(canciones, memoria.escuchas(ahora - 400 * DIA), memoria.favoritas(), memoria.vetadas(), ahora)
+}
+
+/** Reemplaza el azar simple por [barajar] y respeta «que suene después de esta» también en aleatorio. */
+@OptIn(UnstableApi::class)
+class Barajador(private val player: ExoPlayer, private val ultimas: Map<String, Long>) : Player.Listener {
+    private var orden = emptyList<Any>()
+
+    override fun onShuffleModeEnabledChanged(si: Boolean) { orden = emptyList(); ordenar() }
+    override fun onTimelineChanged(t: Timeline, razon: Int) { if (razon == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) ordenar() }
+
+    private fun ordenar() {
+        val t = player.currentTimeline
+        if (!player.shuffleModeEnabled || t.isEmpty) return
+        val v = Timeline.Window()
+        val cola = (0 until t.windowCount).map { t.getWindow(it, v).uid }
+        val puesto = cola.withIndex().associate { it.value to it.index }
+        val actual = player.currentMediaItemIndex
+        val quedan = orden.filter { it in puesto }
+        val nuevo = if (quedan.isEmpty()) {
+            val items = cola.indices.map { player.getMediaItemAt(it) }
+            barajar(items.map { it.clave }, items.map { "${it.mediaMetadata.artist}" }, actual, ultimas, System.currentTimeMillis()).map { cola[it] }
+        } else {
+            val (seguidas, otras) = cola.filter { it !in quedan.toHashSet() }.partition { puesto.getValue(it) == actual + 1 }
+            val corte = quedan.indexOf(cola[actual]) + 1
+            quedan.take(corte) + seguidas + quedan.drop(corte) + otras
+        }
+        if (nuevo == orden) return // el cambio lo hicimos nosotros
+        orden = nuevo
+        player.setShuffleOrder(DefaultShuffleOrder(IntArray(nuevo.size) { puesto.getValue(nuevo[it]) }, System.nanoTime()))
     }
 }
 
@@ -135,27 +205,30 @@ val MediaItem.clave: String get() = mediaMetadata.extras?.getString("clave") ?: 
 val MediaItem.duracion: Long get() = mediaMetadata.extras?.getLong("duracion") ?: 0L
 val MediaItem.voz: Boolean get() = mediaMetadata.extras?.getBoolean("voz") ?: false
 
-fun Cancion.aItem(): MediaItem = item(id.toString(), uri, titulo, artista, album, clave, duracion, voz)
+/** Hace parte de «Mi mezcla», que sigue sola. */
+val MediaItem.mezcla: Boolean get() = mediaMetadata.extras?.getBoolean("mezcla") ?: false
 
-private fun item(id: String, uri: Uri, titulo: String, artista: String, album: String, clave: String, duracion: Long, voz: Boolean): MediaItem =
+fun Cancion.aItem(mezcla: Boolean = false): MediaItem = item(id.toString(), uri, titulo, artista, album, clave, duracion, voz, mezcla)
+
+private fun item(id: String, uri: Uri, titulo: String, artista: String, album: String, clave: String, duracion: Long, voz: Boolean, mezcla: Boolean): MediaItem =
     MediaItem.Builder().setMediaId(id).setUri(uri)
         .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
         .setMediaMetadata(
             MediaMetadata.Builder().setTitle(titulo).setArtist(artista).setAlbumTitle(album)
-                .setExtras(Bundle().apply { putString("clave", clave); putLong("duracion", duracion); putBoolean("voz", voz) }).build(),
+                .setExtras(Bundle().apply { putString("clave", clave); putLong("duracion", duracion); putBoolean("voz", voz); putBoolean("mezcla", mezcla) }).build(),
         ).build()
 
 fun aTexto(items: List<MediaItem>): String = JSONArray().apply {
     items.forEach { i ->
         val m = i.mediaMetadata
-        put(JSONObject().put("id", i.mediaId).put("uri", i.requestMetadata.mediaUri.toString()).put("t", "${m.title}").put("a", "${m.artist}").put("l", "${m.albumTitle}").put("c", i.clave).put("d", i.duracion).put("v", i.voz))
+        put(JSONObject().put("id", i.mediaId).put("uri", i.requestMetadata.mediaUri.toString()).put("t", "${m.title}").put("a", "${m.artist}").put("l", "${m.albumTitle}").put("c", i.clave).put("d", i.duracion).put("v", i.voz).put("m", i.mezcla))
     }
 }.toString()
 
 fun deTexto(texto: String): List<MediaItem> = JSONArray(texto).let { a ->
     (0 until a.length()).map { n ->
         val o = a.getJSONObject(n)
-        item(o.getString("id"), Uri.parse(o.getString("uri")), o.getString("t"), o.getString("a"), o.getString("l"), o.getString("c"), o.getLong("d"), o.getBoolean("v"))
+        item(o.getString("id"), Uri.parse(o.getString("uri")), o.getString("t"), o.getString("a"), o.getString("l"), o.getString("c"), o.getLong("d"), o.getBoolean("v"), o.optBoolean("m"))
     }
 }
 

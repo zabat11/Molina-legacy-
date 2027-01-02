@@ -3,6 +3,7 @@ package co.molinalegacy.musica
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,7 +42,10 @@ class Coleccion(todas: List<Cancion>) {
         l.groupBy(por).toList().sortedWith(compareBy({ it.first.startsWith("Sin ") || it.first == ARTISTA_DESCONOCIDO }, { sinTildes(it.first) }))
 }
 
-data class Recuerdos(val favoritas: List<String> = emptyList(), val listas: List<Lista> = emptyList(), val resumen: Resumen = Resumen(0, 0, 0, emptyList(), emptyList()))
+data class Recuerdos(val favoritas: List<String> = emptyList(), val listas: List<Lista> = emptyList(), val vetadas: List<String> = emptyList(), val resumen: Resumen = Resumen(0, 0, 0, emptyList(), emptyList()))
+
+/** Lo que la app propone en este momento. */
+data class Propuestas(val momento: String = "", val ahora: List<Sugerencia> = emptyList(), val haceRato: List<Sugerencia> = emptyList(), val escuchadas: Int = 0)
 
 data class Sonando(
     val cancion: Cancion? = null,
@@ -54,7 +58,9 @@ data class Sonando(
 interface Mando {
     val sonando: Sonando
     val posicion: Long
-    fun tocar(canciones: List<Cancion>, desde: Int)
+    fun tocar(canciones: List<Cancion>, desde: Int, mezcla: Boolean = false)
+    /** Arranca «Mi mezcla», que no se acaba. */
+    fun miMezcla()
     fun mezclar(canciones: List<Cancion>)
     fun alternar()
     fun siguiente()
@@ -73,6 +79,7 @@ class Modelo(app: Application) : AndroidViewModel(app), Mando {
     val memoria = Memoria.de(app)
     var coleccion by mutableStateOf<Coleccion?>(null); private set
     var recuerdos by mutableStateOf(Recuerdos()); private set
+    var propuestas by mutableStateOf(Propuestas()); private set
     override var sonando by mutableStateOf(Sonando()); private set
 
     private var control: MediaController? = null
@@ -88,7 +95,7 @@ class Modelo(app: Application) : AndroidViewModel(app), Mando {
         }, MoreExecutors.directExecutor())
         viewModelScope.launch {
             memoria.version.collect {
-                recuerdos = withContext(Dispatchers.IO) { Recuerdos(memoria.favoritas(), memoria.listas(), memoria.resumen()) }
+                recuerdos = withContext(Dispatchers.IO) { Recuerdos(memoria.favoritas(), memoria.listas(), memoria.vetadas(), memoria.resumen()) }
             }
         }
     }
@@ -98,6 +105,39 @@ class Modelo(app: Application) : AndroidViewModel(app), Mando {
         lectura = viewModelScope.launch {
             coleccion = withContext(Dispatchers.IO) { Coleccion(leerBiblioteca(getApplication<Application>() as Context)) }
             mirar()
+            proponer()
+        }
+    }
+
+    /** Solo al abrir la app o si usted lo pide: que las sugerencias no salten mientras las mira. */
+    private suspend fun proponer() {
+        val todas = coleccion?.musica ?: return
+        propuestas = withContext(Dispatchers.IO) { recomendador(getApplication(), memoria, todas).run { Propuestas(titulo(), paraAhora(), haceRato(), escuchadas) } }
+    }
+
+    fun vetar(c: Cancion, si: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { memoria.vetar(c.clave, si) }
+            if (si) propuestas = propuestas.run { copy(ahora = ahora.filter { it.cancion.clave != c.clave }, haceRato = haceRato.filter { it.cancion.clave != c.clave }) } else proponer()
+        }
+    }
+
+    fun guardarCopia(destino: Uri, listo: (String) -> Unit) {
+        viewModelScope.launch {
+            val bien = withContext(Dispatchers.IO) {
+                runCatching { getApplication<Application>().contentResolver.openOutputStream(destino, "wt")!!.use { it.write(memoria.copiar().aTexto().toByteArray()) } }.isSuccess
+            }
+            listo(if (bien) "Copia guardada" else "No se pudo guardar la copia. Pruebe en otra carpeta.")
+        }
+    }
+
+    fun recuperarCopia(origen: Uri, listo: (String) -> Unit) {
+        viewModelScope.launch {
+            val copia = withContext(Dispatchers.IO) {
+                runCatching { Copia.deTexto(getApplication<Application>().contentResolver.openInputStream(origen)!!.use { it.readBytes().decodeToString() }).also(memoria::recuperar) }.getOrNull()
+            }
+            if (copia != null) proponer()
+            listo(copia?.let { "Copia recuperada: ${it.escuchas.size} registros de escucha" } ?: "Ese archivo no es una copia de Molina Music. No se cambió nada.")
         }
     }
 
@@ -110,9 +150,10 @@ class Modelo(app: Application) : AndroidViewModel(app), Mando {
 
     override val posicion get() = control?.currentPosition ?: 0L
 
-    override fun tocar(canciones: List<Cancion>, desde: Int) {
+    override fun tocar(canciones: List<Cancion>, desde: Int, mezcla: Boolean) {
         val c = control ?: return
-        c.setMediaItems(canciones.map { it.aItem() }, desde, 0)
+        if (mezcla) { c.shuffleModeEnabled = false; c.repeatMode = Player.REPEAT_MODE_OFF } // la mezcla ya trae su orden
+        c.setMediaItems(canciones.map { it.aItem(mezcla) }, desde, 0)
         c.prepare()
         c.play()
     }
@@ -120,7 +161,17 @@ class Modelo(app: Application) : AndroidViewModel(app), Mando {
     override fun mezclar(canciones: List<Cancion>) {
         if (canciones.isEmpty()) return
         control?.shuffleModeEnabled = true
-        tocar(canciones, canciones.indices.random())
+        // Que no arranque con algo que acaba de oír.
+        val recientes = recuerdos.resumen.recientes.take(minOf(20, canciones.size / 2)).toSet()
+        tocar(canciones, canciones.indices.filter { canciones[it].clave !in recientes }.ifEmpty { canciones.indices.toList() }.random())
+    }
+
+    override fun miMezcla() {
+        val todas = coleccion?.musica ?: return
+        viewModelScope.launch {
+            val m = withContext(Dispatchers.IO) { recomendador(getApplication(), memoria, todas).mezcla(20) }
+            if (m.isNotEmpty()) tocar(m.map { it.cancion }, 0, mezcla = true)
+        }
     }
 
     override fun alternar() {

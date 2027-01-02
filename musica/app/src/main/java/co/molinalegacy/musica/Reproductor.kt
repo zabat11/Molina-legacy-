@@ -209,7 +209,7 @@ fun HojaCola(col: Coleccion, mando: Mando, cerrar: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HojaOpciones(c: Cancion, enLista: Long?, favorita: Boolean, listas: List<Lista>, mando: Mando, editar: Editar, corazon: () -> Unit, avisar: (String) -> Unit, verArtista: () -> Unit, cerrar: () -> Unit) {
+fun HojaOpciones(c: Cancion, enLista: Long?, favorita: Boolean, vetada: Boolean, listas: List<Lista>, mando: Mando, editar: Editar, corazon: () -> Unit, vetar: (Boolean) -> Unit, avisar: (String) -> Unit, verArtista: () -> Unit, cerrar: () -> Unit) {
     var elegir by remember { mutableStateOf(false) }
     var crear by remember { mutableStateOf(false) }
     if (crear) { PedirNombre("Nueva lista", "", cerrar) { n -> editar { agregar(crearLista(n), c.clave) }; avisar("Agregada a «${n.trim()}»") }; return }
@@ -236,6 +236,9 @@ fun HojaOpciones(c: Cancion, enLista: Long?, favorita: Boolean, listas: List<Lis
                 Opcion(Icons.AutoMirrored.Filled.QueueMusic, "Poner al final de la cola") { mando.alFinal(c); avisar("Agregada al final de la cola"); cerrar() }
                 Opcion(if (favorita) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (favorita) "Quitar de favoritas" else "Marcar favorita") { corazon(); cerrar() }
                 Opcion(Icons.AutoMirrored.Filled.PlaylistAdd, "Agregar a una lista") { elegir = true }
+                Opcion(if (vetada) Icons.Filled.CheckCircleOutline else Icons.Filled.Block, if (vetada) "Volver a sugerírmela" else "No me la sugiera") {
+                    vetar(!vetada); avisar(if (vetada) "Puede volver a salir en las sugerencias" else "No saldrá más en las sugerencias"); cerrar()
+                }
                 if (enLista != null) Opcion(Icons.Filled.RemoveCircleOutline, "Quitar de esta lista") { editar { quitar(enLista, c.clave) }; cerrar() }
                 Opcion(Icons.Filled.Person, "Ver más de ${c.artista}") { verArtista(); cerrar() }
             }
