@@ -18,7 +18,9 @@ enum class Pieza(val grupo: Grupo, val nombre: String) {
     ALEATORIO(Grupo.BOTONES, "Aleatorio"), REPETIR(Grupo.BOTONES, "Repetir"),
 }
 
-const val VIOLETA = 0xFF7A2BFF.toInt()
+const val VIOLETA = 0xFF852BFF.toInt()
+/** El violeta de las versiones anteriores a la 2.0: quien lo tenía pasa al nuevo. */
+private const val VIOLETA_VIEJO = 0xFF7A2BFF.toInt()
 val colores = listOf(
     "Violeta Molina" to VIOLETA, "Dorado" to 0xFFD4AF37.toInt(), "Azul" to 0xFF3D8BFF.toInt(), "Verde" to 0xFF1DB96A.toInt(),
     "Rojo" to 0xFFE53950.toInt(), "Naranja" to 0xFFFF7A2B.toInt(), "Rosado" to 0xFFFF4FA3.toInt(), "Plata" to 0xFFC9CCD6.toInt(),
@@ -67,7 +69,7 @@ data class Gusto(
             val orden = piezas("orden").orEmpty().distinct()
             return Gusto(
                 Fondo.entries.firstOrNull { it.name == o.optString("fondo") } ?: g.fondo,
-                o.optString("foto").substringAfterLast('/'), parte("desenfoque", g.desenfoque), parte("oscuro", g.oscuro), o.optInt("color", g.color) or (0xFF shl 24),
+                o.optString("foto").substringAfterLast('/'), parte("desenfoque", g.desenfoque), parte("oscuro", g.oscuro), (o.optInt("color", g.color) or (0xFF shl 24)).let { if (it == VIOLETA_VIEJO) VIOLETA else it },
                 o.optDouble("tamano", 1.0).toFloat().coerceIn(.8f, 1.4f), o.optBoolean("redonda", g.redonda), o.optBoolean("gira", g.gira),
                 Efecto.entries.firstOrNull { it.name == o.optString("efecto") } ?: g.efecto,
                 orden + (Pieza.entries - orden.toSet()), piezas("ocultas")?.toSet() ?: g.ocultas,
@@ -95,4 +97,4 @@ fun legible(c: Int, minimo: Double): Int = (0..20).map { aclarar(c, it / 20.0) }
 fun encima(c: Int) = if (contraste(c, -1) >= 4.5 || contraste(c, -1) > contraste(c, 0xFF shl 24)) -1 else 0xFF shl 24
 
 /** Cuánto hay que oscurecer, como mínimo, un fondo con ese brillo (0 a 1) para que se lean las letras grises. */
-fun veloMinimo(brillo: Float) = (1 - .24f / brillo.coerceAtLeast(.001f)).coerceIn(0f, 1f)
+fun veloMinimo(brillo: Float) = (1 - .16f / brillo.coerceAtLeast(.001f)).coerceIn(0f, 1f)

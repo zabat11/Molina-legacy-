@@ -1,5 +1,6 @@
 package co.molinalegacy.musica
 
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
@@ -89,10 +90,48 @@ class PantallasTest {
         tocar("No me la sugiera"); assertEquals(listOf(musica[1].clave), rec.vetadas); boton("Opciones")
         tocar("Agregar a una lista"); tocar("Para trabajar"); assertEquals(listOf(musica[1].clave), rec.listas.single().claves)
         boton("Cerrar"); boton("Volver")
-        tocar("Mi memoria"); regla.onNodeWithText("2 veces  ·  Sabana Norte").assertExists(); foto("6-memoria"); tocar("Guardar una copia"); assertEquals("guardar", hechos.last()); tocar("Recuperar una copia"); tocar("Escoger archivo"); assertEquals("recuperar", hechos.last()); boton("Volver")
-        tocar("Artistas"); foto("7-artistas"); tocar("Marta Ruiz"); regla.onNodeWithText("Ladera").assertExists(); boton("Volver"); boton("Volver")
+        alInicio("Mi memoria"); tocar("Mi memoria"); regla.onNodeWithText("2 veces  ·  Sabana Norte").assertExists(); foto("6-memoria"); tocar("Guardar una copia"); assertEquals("guardar", hechos.last()); tocar("Recuperar una copia"); tocar("Escoger archivo"); assertEquals("recuperar", hechos.last()); boton("Volver")
+        alInicio("Artistas"); tocar("Artistas"); foto("7-artistas"); tocar("Marta Ruiz"); regla.onNodeWithText("Ladera").assertExists(); boton("Volver"); boton("Volver")
         boton("Buscar"); regla.onNode(hasSetTextAction()).performTextInput("rio valle"); regla.waitForIdle(); regla.onNodeWithText("Noche de río").assertExists(); foto("8-buscar")
     }
+
+    /** Hay varias listas a la vez en el inicio; esta es la que baja. */
+    private fun alInicio(t: String) { regla.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasAnyDescendant(hasText(t)) or hasText(t)); regla.waitForIdle() }
+
+    /** Carátulas de mentira, todas distintas, para ver el diseño como quedaría con música de verdad. */
+    private fun conCaratulas(ver: () -> Unit) {
+        val tintas = listOf(0xFF1E6FA8, 0xFFFF8A3D, 0xFF0F3D3E, 0xFFE2DCC8, 0xFF7B2D43, 0xFFF2C14E, 0xFF2E4057, 0xFFD1495B, 0xFF66A182, 0xFFEDAE49)
+        musica.forEachIndexed { n, c -> for (lado in listOf(160, 320, 720)) portadas.put("${c.id}/$lado", android.graphics.Bitmap.createBitmap(lado, lado, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+            val p = android.graphics.Paint(1); val l = lado.toFloat()
+            android.graphics.Canvas(b).apply {
+                drawColor(tintas[n % 10].toInt()); p.color = tintas[(n * 3 + 1) % 10].toInt()
+                when (n % 3) { 0 -> drawCircle(l * .62f, l * .45f, l * .3f, p); 1 -> drawRect(l * .15f, l * .5f, l * .85f, l, p); else -> repeat(5) { drawRect(0f, l * (.1f + it * .18f), l, l * (.17f + it * .18f), p) } }
+            }
+        }) }
+        try { ver() } finally { portadas.evictAll() }
+    }
+
+    /** Las pantallas principales en este tamaño; lo importante tiene que poderse tocar. */
+    private fun enTamano(n: String) = conCaratulas {
+        editar { crearLista("Para trabajar"); agregar(listas().first().id, musica.take(5).map { it.clave }); marcarFavoritas(musica.take(4).map { it.clave }); guardar(Escucha(1, musica[1].clave, 190_000, 200_000, Fin.COMPLETA, null)) }
+        mando.sonando = Sonando(musica[1], true)
+        abrir(); foto("$n-1-inicio")
+        alInicio("Listas automáticas"); foto("$n-2-listas")
+        alInicio("Para trabajar"); tocar("Para trabajar"); foto("$n-3-lista"); boton("Reproducir desde la primera"); assertEquals("tocar 1", hechos.last()); boton("Volver")
+        boton("Buscar"); foto("$n-4-buscar"); boton("Volver")
+        alInicio("Álbumes"); tocar("Álbumes"); foto("$n-5-albumes"); boton("Volver")
+        regla.onAllNodes(hasClickLabel("Abrir el reproductor")).onFirst().performClick(); regla.waitForIdle(); Thread.sleep(200); regla.waitForIdle(); foto("$n-6-grande")
+        listOf("Cerrar", "Opciones", "Anterior", "Siguiente", "Aleatorio", "Repetir", "Ver la cola", "Sonido", "Temporizador", "Avance de la canción").forEach { b -> regla.onAllNodesWithContentDescription(b).onLast().performScrollToSiSePuede().assertIsDisplayed() }
+        boton("Sonido"); foto("$n-7-sonido"); boton("Volver"); boton("A mi manera"); foto("$n-8-manera")
+    }
+    private fun hasClickLabel(t: String) = SemanticsMatcher("toque: $t") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == t }
+    private fun SemanticsNodeInteraction.performScrollToSiSePuede() = apply { runCatching { performScrollTo() } }
+
+    @Test fun tamanoNormal() = enTamano("n")
+    @Test @Config(qualifiers = "w320dp-h568dp-xhdpi") fun telefonoPequeno() = enTamano("p")
+    @Test @Config(qualifiers = "w904dp-h406dp-land-xhdpi") fun telefonoAcostado() = enTamano("a")
+    @Test @Config(qualifiers = "w800dp-h1180dp-hdpi") fun tableta() = enTamano("t")
+    @Test fun letraMuyGrande() { gusto = Gusto(tamano = 1.3f, ocultas = emptySet()); enTamano("g") }
 
     /** Una foto muy clara: lo más difícil para leer encima. */
     private fun fotoClara() = "fondo-1.jpg".also { n ->
@@ -111,11 +150,11 @@ class PantallasTest {
         abrir(); boton("A mi manera"); foto("11-manera")
         tocar("Una foto mía"); assertEquals("foto", hechos.last())
         fotoNueva = fotoClara(); regla.waitForIdle(); assertNull(fotoNueva)
-        regla.onNodeWithContentDescription("Dorado").performScrollTo().performClick()
+        tocar("Color"); boton("Dorado")
         regla.waitUntil(5000) { Thread.sleep(50); true }; foto("12-foto"); Thread.sleep(300); regla.waitForIdle(); foto("12b-foto")
-        bajarA("Cuadrada"); tocar("Muy grande"); tocar("Cuadrada")
-        bajarA("Subir Los cuadros"); boton("Subir Los cuadros"); bajarA("Álbumes"); tocar("Álbumes"); foto("13-piezas")
+        tocar("Muy grande"); foto("13a-color"); tocar("Reproductor"); foto("13b-reproductor"); tocar("Cuadrada")
         bajarA("Atrás y adelante 10 segundos"); tocar("Atrás y adelante 10 segundos")
+        tocar("Inicio"); boton("Subir Los cuadros"); bajarA("Álbumes"); tocar("Álbumes"); foto("13-piezas")
         assertEquals(Gusto(), gusto)
         boton("Volver"); regla.onNodeWithText("Todavía no los ha guardado.").assertExists(); tocar("Guardarlos")
         assertEquals(Fondo.FOTO, gusto.fondo); assertFalse(gusto.redonda); assertEquals(1.3f, gusto.tamano); assertEquals(0xFFD4AF37.toInt(), gusto.color)

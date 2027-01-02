@@ -23,7 +23,7 @@ enum class Efecto(val nombre: String) {
 }
 
 /** Qué parte del cuadro ocupa la carátula cuando hay efecto; lo demás es para que se mueva. */
-const val PARTE_CARATULA = .7f
+const val PARTE_CARATULA = .74f
 
 /** El sonido ya suavizado para dibujarlo. */
 class Onda {

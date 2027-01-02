@@ -25,6 +25,7 @@ class GustoTest {
     @Test fun `lo raro queda como de fabrica`() {
         assertEquals(Gusto(), Gusto.deTexto(null)); assertEquals(Gusto(), Gusto.deTexto("hola")); assertEquals(Gusto(), Gusto.deTexto("""{"fondo":"OTRO","orden":["X"]}"""))
         assertEquals(Pieza.entries.toSet(), Gusto.deTexto("""{"orden":["MAS"]}""").orden.toSet())
+        assertEquals("el violeta de antes pasa al nuevo", Gusto(), Gusto.deTexto(Gusto(color = 0xFF7A2BFF.toInt()).aTexto()))
         assertEquals("a.jpg", Gusto.deTexto("""{"foto":"../../a.jpg"}""").foto)
     }
 
@@ -35,7 +36,7 @@ class GustoTest {
             val f = legible(c, 2.6); val claro = legible(c, 6.0)
             assertTrue(contraste(claro, 0xFF25232C.toInt()) >= 6); assertTrue("$h $s $v", contraste(f, encima(f)) >= 4.5)
         }
-        for (b in 1..100) { val v = (b / 100f * (1 - veloMinimo(b / 100f)) * 255).toInt(); assertTrue(contraste(0xFFA9A6B3.toInt(), (0xFF shl 24) or (v * 0x10101)) >= 4.5) }
+        for (b in 1..100) { val v = (b / 100f * (1 - veloMinimo(b / 100f)) * 255).toInt(); assertTrue(contraste(0xFF92929B.toInt(), (0xFF shl 24) or (v * 0x10101)) >= 4.5) }
     }
 
     @Test fun `la copia lleva el diseno y las viejas siguen sirviendo`() {
